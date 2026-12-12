@@ -96,7 +96,9 @@ const Eiken = (function () {
   }
   function bindSpeed(root) {
     root.querySelectorAll('[data-spd]').forEach(b => b.onclick = () => {
-      sfx('click'); data().spd = +b.dataset.spd; save();
+      sfx('click'); const old = spd(); data().spd = +b.dataset.spd; save();
+      // 再生中の 音声にも すぐ 反映 (ブラウザ音声の ときは 次の 文から)
+      if (typeof VoicePack !== 'undefined' && VoicePack.rescale) VoicePack.rescale(spd() / old);
       root.querySelectorAll('[data-spd]').forEach(x => x.classList.toggle('on', x === b));
     });
   }
@@ -420,8 +422,40 @@ const Eiken = (function () {
     const qs = item.qs || [{ q: item.q, options: item.options, answer: item.answer, exp: item.exp }];
     return { part: item.part, lines: lines, situation: situation, qs: qs };
   }
+  // 練習用 プレーヤー: 一時停止・1文 もどる・最初から (文 単位で 再生、止めた 文は 頭から 読み直す)
+  let pl = null;
+  function plUi() {
+    if (!pl) return;
+    const $ = id => document.getElementById(id);
+    const prog = $('ekPlProg'); if (!prog) return;
+    let d = ''; pl.items.forEach((x, k) => { d += '<i class="' + (k < pl.i ? 'done' : k === pl.i && !pl.ended ? 'now' : '') + '"></i>'; });
+    prog.innerHTML = d + '<span>' + (pl.ended ? 'おわり' : (pl.i + 1) + ' / ' + pl.items.length + ' 文') + '</span>';
+    const pz = $('ekPause'), pv = $('ekPrev'), rs = $('ekRestart');
+    if (pz) { pz.disabled = false; pz.textContent = pl.ended ? '▶ もう一度' : pl.paused ? '▶ 続きから' : '⏸ 一時停止'; pz.classList.toggle('on', !pl.paused && !pl.ended); }
+    if (pv) pv.disabled = pl.i === 0 && !pl.ended;
+    if (rs) rs.disabled = false;
+    const w = $('ekWave'); if (w) w.classList.toggle('on', !pl.paused && !pl.ended);
+  }
+  function plRun() {
+    if (!pl) return;
+    stopSpeak(); const g = speakGen, me = pl;
+    pl.paused = false; pl.ended = false;
+    if (pl.i >= pl.items.length) { pl.ended = true; pl.i = pl.items.length; plUi(); const f = pl.onDone; if (f) f(); return; }
+    plUi();
+    const it = pl.items[pl.i];
+    let fired = false; const adv = () => { if (fired) return; fired = true; clearTimeout(wd); if (g !== speakGen || pl !== me || me.paused) return; me.i++; setTimeout(() => { if (g === speakGen && pl === me && !me.paused) plRun(); }, 350); };
+    const wd = setTimeout(() => { if (g === speakGen) adv(); }, (it[1].split(/\s+/).length / (1.6 * spd()) + 4) * 1000);
+    speak(it[1], it[0], adv);
+  }
+  function plPause() { if (!pl || pl.ended) return; pl.paused = true; stopSpeak(); plUi(); }
+  function plBind() {
+    const $ = id => document.getElementById(id);
+    if ($('ekPause')) $('ekPause').onclick = () => { if (!pl) return; if (pl.ended) { pl.i = 0; plRun(); } else if (pl.paused) plRun(); else plPause(); };
+    if ($('ekPrev')) $('ekPrev').onclick = () => { if (!pl) return; pl.i = Math.max(0, (pl.ended ? pl.items.length : pl.i) - 1); plRun(); };
+    if ($('ekRestart')) $('ekRestart').onclick = () => { if (!pl) return; pl.i = 0; plRun(); };
+  }
   function listenQ() {
-    const root = area();
+    const root = area(); pl = null;
     if (lq.i >= lq.list.length) {
       root.innerHTML = header('リスニング', '結果') + '<div class="ek-box ek-center"><div class="ek-big">🎧</div><p>' + lq.total + '問中 <b>' + lq.ok + '</b>問 正解</p><button class="ek-primary" id="ekLAgain">次の 10題' + (lq.part ? ' (Part ' + lq.part + ')' : '') + '</button><button class="ek-secondary" data-go="listen">パートを えらぶ</button><button class="ek-secondary" data-go="home">道場に もどる</button></div>';
       bindGo(root); document.getElementById('ekLAgain').onclick = () => { sfx('click'); listen(lq.part); }; return;
@@ -431,21 +465,31 @@ const Eiken = (function () {
     let h = header('リスニング', (lq.i + 1) + ' / ' + lq.list.length + ' ・ Part ' + it.part + partName + (it.qs.length > 1 ? ' (' + it.qs.length + '問)' : ''));
     if (it.situation) h += '<div class="ek-box ek-situation"><div class="ek-script-h">📄 Situation (問題用紙に 印刷されている 文)</div><p>' + esc(it.situation) + '</p><div class="ek-sit-q">' + esc(it.qs[0].q) + '</div></div>';
     h += '<div class="ek-box ek-center"><div class="ek-listen-ico" id="ekWave">🎧</div><p class="ek-small" id="ekStatus">' + (it.situation ? 'Situation と 質問を 読んだら ▶ (本番は 10秒)' : '▶ を 押して 英語を 聞こう (本番は 1回 だけ!)') + '</p>';
-    h += '<button class="ek-primary" id="ekPlay">▶ 再生</button>' + speedBar() + '</div><div id="ekQ"></div>';
-    root.innerHTML = h; bindGo(root); bindSpeed(root);
-    let plays = 0, qi = 0;
+    h += '<button class="ek-primary" id="ekPlay">▶ 再生</button>';
+    h += '<div class="ek-player" id="ekPl" hidden><div class="ek-pl-prog" id="ekPlProg"></div><div class="ek-pl-btns"><button class="ek-pl-b" id="ekPrev" disabled>⏮ 1文 もどる</button><button class="ek-pl-b main" id="ekPause" disabled>⏸ 一時停止</button><button class="ek-pl-b" id="ekRestart" disabled>🔁 最初から</button></div></div>';
+    h += speedBar() + '<p class="ek-small ek-spd-note">速さは 聞いている 途中でも 変えられるよ。</p></div><div id="ekScr"></div><div id="ekQ"></div>';
+    root.innerHTML = h; bindGo(root); bindSpeed(root); plBind();
+    let qi = 0, firstDone = false, peeked = false, answered = false;
+    // スクリプト: 1回 聞き終わってから 出す。最初は とじて おいて「答える 前に 見ないで」と 書く
+    const scriptBox = () => {
+      let sc = '<details class="ek-scr" id="ekScrD"><summary>📜 スクリプトを 見る</summary><div class="ek-script">';
+      it.lines.forEach((l, k) => { sc += '<p class="ek-sline" data-sl="' + k + '"><b>' + ({ W: '★', M: '☆', N: '' }[l[0]]) + '</b>' + esc(l[1]) + ' <span class="ek-sl-say">🔊</span></p>'; });
+      sc += '<div id="ekScrQ"></div><p class="ek-small">文を タップすると その 文だけ 聞けるよ (シャドーイングに)。</p></div></details>';
+      const box = document.getElementById('ekScr'); if (!box) return;
+      box.innerHTML = '<div class="ek-scr-warn" id="ekScrW">⚠ 答えを 選ぶ 前に スクリプトは 見ないでね。わからない ときは ⏮ や 🔁 で もう一度 聞こう。<br><small>(答える 前に 見ると その 問題は 記録に 入りません)</small></div>' + sc;
+      const d = document.getElementById('ekScrD');
+      d.addEventListener('toggle', () => { if (d.open && !answered) peeked = true; });
+      box.querySelectorAll('[data-sl]').forEach(pp => pp.onclick = () => { plPause(); stopSpeak(); const l = it.lines[+pp.dataset.sl]; speak(l[1], l[0]); });
+    };
     const status = t => { const el = document.getElementById('ekStatus'); if (el) el.textContent = t; };
     const finish = () => {
-      let sc = '<div class="ek-script"><div class="ek-script-h">📜 スクリプト</div>';
-      it.lines.forEach((l, k) => { sc += '<p class="ek-sline" data-sl="' + k + '"><b>' + ({ W: '★', M: '☆', N: '' }[l[0]]) + '</b>' + esc(l[1]) + ' <span class="ek-sl-say">🔊</span></p>'; });
-      it.qs.forEach((q, k) => { sc += '<p class="ek-script-q">Q' + (it.qs.length > 1 ? (k + 1) : '') + ': ' + esc(q.q) + '</p>'; });
-      sc += '<p class="ek-small">文を タップすると その 文だけ 聞けるよ (シャドーイングに)。</p></div>';
+      answered = true;
+      const w = document.getElementById('ekScrW'); if (w) { w.className = 'ek-scr-ok'; w.innerHTML = '✅ 答え合わせ: スクリプトを 開いて 聞き取れなかった ところを 確かめよう。'; }
+      const sq = document.getElementById('ekScrQ'); if (sq) sq.innerHTML = it.qs.map((q, k) => '<p class="ek-script-q">Q' + (it.qs.length > 1 ? (k + 1) : '') + ': ' + esc(q.q) + '</p>').join('');
       const box = document.createElement('div');
-      box.innerHTML = sc + '<button class="ek-secondary" id="ekAgain">🔁 もう一度 聞く</button><button class="ek-primary" id="ekNext">次へ →</button>';
+      box.innerHTML = '<button class="ek-primary" id="ekNext">次へ →</button>';
       document.getElementById('ekQ').appendChild(box);
-      document.getElementById('ekAgain').onclick = () => speakSeq(it.lines);
-      box.querySelectorAll('[data-sl]').forEach(pp => pp.onclick = () => { stopSpeak(); const l = it.lines[+pp.dataset.sl]; speak(l[1], l[0]); });
-      document.getElementById('ekNext').onclick = () => { stopSpeak(); lq.i++; listenQ(); };
+      document.getElementById('ekNext').onclick = () => { stopSpeak(); pl = null; lq.i++; listenQ(); };
     };
     const askQ = () => {
       const q = it.qs[qi], label = it.qs.length > 1 ? 'No. ' + (qi + 1) + ' ' : '';
@@ -467,26 +511,25 @@ const Eiken = (function () {
         const ok = +b.dataset.k === q.answer;
         wrap.querySelectorAll('.ek-opt').forEach(x => { x.disabled = true; if (+x.dataset.k === q.answer) x.classList.add('ok'); });
         if (!ok) b.classList.add('ng');
-        sfx(ok ? 'unlock' : 'wrong'); if (typeof Study !== 'undefined') Study.log('eiken', ok, 'listen'); 
+        sfx(ok ? 'unlock' : 'wrong'); if (!peeked && typeof Study !== 'undefined') Study.log('eiken', ok, 'listen');
         wrap.querySelector('.ek-qtext').textContent = qlabel + q.q;
-        lq.total++; if (ok) lq.ok++;
-        const rec = REC('listen'); const key = it.qs.length > 1 ? li + '.' + qi : li; const r = rec[key] || [0, 0]; r[ok ? 0 : 1]++; rec[key] = r; save();
-        wrap.querySelector('.ek-lfb').innerHTML = '<div class="ek-fb ' + (ok ? 'ok' : 'ng') + '"><div class="ek-fb-h">' + (ok ? '🎉 正解!' : '✗ 正解は 「' + esc(q.options[q.answer]) + '」') + '</div><div class="ek-fb-exp">💡 ' + esc(q.exp) + '</div></div>';
+        if (!peeked) {
+          lq.total++; if (ok) lq.ok++;
+          const rec = REC('listen'); const key = it.qs.length > 1 ? li + '.' + qi : li; const r = rec[key] || [0, 0]; r[ok ? 0 : 1]++; rec[key] = r; save();
+        }
+        wrap.querySelector('.ek-lfb').innerHTML = '<div class="ek-fb ' + (ok ? 'ok' : 'ng') + '"><div class="ek-fb-h">' + (ok ? '🎉 正解!' : '✗ 正解は 「' + esc(q.options[q.answer]) + '」') + (peeked ? ' <small>(スクリプトを 見たので 記録なし)</small>' : '') + '</div><div class="ek-fb-exp">💡 ' + esc(q.exp) + '</div></div>';
         qi++;
         if (qi < it.qs.length) { const myLq = lq, myI = lq.i; setTimeout(() => { if (lq === myLq && lq.i === myI && document.getElementById('ekQ')) askQ(); }, 600); } else finish();
       });
     };
     document.getElementById('ekPlay').onclick = () => {
-      const btn = document.getElementById('ekPlay');
-      btn.disabled = true; plays++;
-      document.getElementById('ekWave').classList.add('on');
-      status('🔊 聞いています…');
-      speakSeq(it.lines, () => {
-        const w = document.getElementById('ekWave'); if (w) w.classList.remove('on');
-        if (!document.getElementById('ekQ')) return;
-        btn.disabled = false; btn.textContent = '🔁 もう一度 (練習用)';
-        if (plays === 1) askQ();
-      });
+      document.getElementById('ekPlay').hidden = true; document.getElementById('ekPl').hidden = false;
+      status('🔊 聞いています… (本番は 1回だけ。練習では ⏸ ⏮ 🔁 が 使えるよ)');
+      pl = { items: it.lines, i: 0, paused: false, ended: false, onDone: () => {
+        if (!document.getElementById('ekQ') || firstDone) return;
+        firstDone = true; scriptBox(); askQ();
+      } };
+      plRun();
     };
   }
 

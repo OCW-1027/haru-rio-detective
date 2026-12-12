@@ -276,3 +276,23 @@
   .ek-cbt-mid { order: 5; flex-basis: 100%; }
   .ek-cbt-nb { font-size: 13px; padding: 10px 4px; }
 }
+
+/* 練習用 プレーヤー・スクリプト */
+.ek-player { margin: 8px 0 2px; }
+.ek-pl-prog { display: flex; align-items: center; justify-content: center; gap: 5px; flex-wrap: wrap; margin-bottom: 8px; }
+.ek-pl-prog i { width: 10px; height: 10px; border-radius: 50%; background: #dde7e4; display: inline-block; }
+.ek-pl-prog i.done { background: #9fd3c7; }
+.ek-pl-prog i.now { background: #2a7a8a; box-shadow: 0 0 0 3px rgba(42,122,138,0.2); }
+.ek-pl-prog span { font-family: 'Klee One'; font-size: 12px; color: #5a6a74; margin-left: 6px; }
+.ek-pl-btns { display: flex; gap: 6px; }
+.ek-pl-b { flex: 1; padding: 11px 4px; border-radius: 12px; border: 2px solid #2a7a8a; background: #fff; color: #1f5f6c; font-family: 'RocknRoll One'; font-size: 14px; cursor: pointer; }
+.ek-pl-b.main { background: #2a7a8a; color: #fff; }
+.ek-pl-b.main.on { background: #fff4dc; color: #8a5a10; border-color: #e0a42a; }
+.ek-pl-b:disabled { opacity: 0.4; cursor: default; }
+.ek-spd-note { margin: 2px 0 0; text-align: center; }
+.ek-scr-warn { margin: 12px 0 6px; padding: 10px 12px; border-radius: 12px; background: #fff4dc; border: 2px dashed #e0a42a; font-family: 'Klee One'; font-size: 13px; line-height: 1.6; color: #6a4a10; }
+.ek-scr-ok { margin: 12px 0 6px; padding: 10px 12px; border-radius: 12px; background: #e6f4ea; border: 2px solid #9fd3a8; font-family: 'Klee One'; font-size: 13px; color: #2a5a3a; }
+.ek-scr { background: #fff; border-radius: 14px; border: 2px solid #cfe5e0; padding: 4px 12px; margin-bottom: 10px; }
+.ek-scr summary { cursor: pointer; padding: 10px 2px; font-family: 'RocknRoll One'; font-size: 15px; color: #1f5f6c; }
+.ek-scr .ek-script { margin: 0 0 8px; }
+.ek-wrap [hidden] { display: none !important; }

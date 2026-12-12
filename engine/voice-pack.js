@@ -47,6 +47,8 @@ const VoicePack = (function () {
     }, 1000);
     return true;
   }
+  // 再生中の 速さを その場で 変える (f = 新しい 速さ / 今の 速さ)
+  function rescale(f) { if (!A || !cur || !(f > 0)) return; try { A.playbackRate = Math.max(0.5, Math.min(2, A.playbackRate * f)); } catch (e) {} }
   load();
-  return { key: key, has: has, play: play, stop: stop, _ready: () => !!keys, _reload: load };
+  return { key: key, has: has, play: play, stop: stop, rescale: rescale, _ready: () => !!keys, _reload: load };
 })();
