@@ -1,6 +1,6 @@
 /* engine/eiken.js — v2 P7: 英検道場 (2級 / 準1級)
  * 화면: pageEiken. 코너: 単語 (간격반복) / 大問1 (短文空所補充) / リスニング / ライティング (要約·意見)
- * 저장: State.v2.eiken = { srs:{key:[box,due]}, newDay:{d,n}, p1:{i:[ok,ng]}, listen:{i:[ok,ng]}, write:{id:text} }
+ * 저장: State.v2.eiken = { srs:{key:[box,due]}, newDay:{d,n,by:{g2:{n,bonus},p1:{n,bonus}}}, p1:{i:[ok,ng]}, listen:{i:[ok,ng]}, write:{id:text} }
  * Dependencies: State, saveState, showPage, sfx, escapeHtml, Hub, data/vocab.js, data/eiken.js
  */
 const Eiken = (function () {
@@ -52,7 +52,9 @@ const Eiken = (function () {
     if (!State.v2) State.v2 = {};
     const e = State.v2.eiken || (State.v2.eiken = {});
     e.srs = e.srs || {}; e.p1 = e.p1 || {}; e.listen = e.listen || {}; e.write = e.write || {}; e.read = e.read || {};
-    if (!e.newDay || e.newDay.d !== today()) e.newDay = { d: today(), n: 0 };
+    if (!e.newDay || e.newDay.d !== today()) e.newDay = { d: today(), n: 0, by: {} };
+    // きょうの 新しい 単語の 数は 級ごと (2級で 15語 やっても 準1級の 分は 残る)。古い 記録 (級の 区別なし) は いまの 級の 分に する
+    if (!e.newDay.by) { e.newDay.by = {}; e.newDay.by[e.lv === 'p1' ? 'p1' : 'g2'] = { n: e.newDay.n || 0, bonus: e.newDay.bonus || 0 }; }
     return e;
   }
   // n日後の 0時 (n=0 は 今すぐ)。「ちょうど 24時間後」だと 次の日 少し 早く 開くと 復習が 0 に 見えるため
@@ -159,7 +161,8 @@ const Eiken = (function () {
 
   // ---------- 홈 ----------
   let pos = 'all';
-  function newLeftToday(e) { return Math.max(0, NEW_PER_DAY + (e.newDay.bonus || 0) - e.newDay.n); }
+  function dayLv(e) { return e.newDay.by[level] || (e.newDay.by[level] = { n: 0, bonus: 0 }); }
+  function newLeftToday(e) { const v = dayLv(e); return Math.max(0, NEW_PER_DAY + (v.bonus || 0) - (v.n || 0)); }
   function vocabStats(lv, p) {
     const e = data(), list = wordList(lv, p), t = Date.now();
     let mastered = 0, learning = 0, due = 0;
@@ -184,7 +187,7 @@ const Eiken = (function () {
     h += '</div>';
     h += '<div class="ek-today-row"><span>🔁 復習 <b>' + vs.due + '</b></span><span>🆕 新しい 単語 <b>' + Math.min(newLeft, vs.fresh) + '</b></span><span>✅ 覚えた <b>' + vs.mastered + '</b> / ' + vs.total + '</span></div>';
     h += '<div class="ek-meter"><i style="width:' + pct(vs.mastered, vs.total) + '%"></i><i class="l" style="width:' + pct(vs.learning, vs.total) + '%"></i></div>';
-    h += '<div class="ek-today-row ek-today-row2"><span>📒 練習中 <b>' + vs.learning + '</b>語</span><span>📅 きょう 新しく 学んだ <b>' + (e.newDay.n || 0) + '</b>語</span><span>📚 これまでに 学んだ <b>' + (vs.mastered + vs.learning) + '</b>語</span></div>';
+    h += '<div class="ek-today-row ek-today-row2"><span>📒 練習中 <b>' + vs.learning + '</b>語</span><span>📅 きょう 新しく 学んだ <b>' + (dayLv(e).n || 0) + '</b>語</span><span>📚 これまでに 学んだ <b>' + (vs.mastered + vs.learning) + '</b>語</span></div>';
     h += '<p class="ek-small ek-srs-note">✅「覚えた」は 日を あけて 正解を 重ねた 単語 (きょう → 1日後 → 2日後 → 4日後 で 4回 正解)。きょう 正解した 単語は 📒 練習中 に ちゃんと 記録されて、次の 日の 復習で 出てきます。</p>';
     h += '<button class="ek-primary" data-go="vocab">' + (pos === 'all' ? '' : POS_NAME[pos] + 'を ') + 'トレーニング 開始 →</button>';
     h += '<div class="ek-row2"><button class="ek-secondary" data-go="quiz">⚡ 10問 クイズ</button><button class="ek-secondary" data-go="wlist">📋 単語リスト</button></div></div>';
@@ -240,7 +243,7 @@ const Eiken = (function () {
         (more ? '<button class="ek-primary" id="ekMore">🆕 もっと 新しい 単語 (+10)</button>' : '') +
         '<button class="ek-secondary" data-go="quiz">⚡ 10問 クイズ</button><button class="ek-secondary" data-go="home">道場に もどる</button></div>';
       bindGo(root);
-      const m = document.getElementById('ekMore'); if (m) m.onclick = () => { sfx('click'); const d = data(); d.newDay.bonus = (d.newDay.bonus || 0) + 10; save(); vocab(); };
+      const m = document.getElementById('ekMore'); if (m) m.onclick = () => { sfx('click'); const d = data(), v = dayLv(d); v.bonus = (v.bonus || 0) + 10; save(); vocab(); };
       return;
     }
     if (vq.i >= vq.list.length) {
@@ -250,7 +253,7 @@ const Eiken = (function () {
         (more ? '<button class="ek-secondary" id="ekMore">🆕 新しい 単語を もっと (+10)</button>' : '') +
         '<button class="ek-secondary" data-go="home">道場に もどる</button></div>';
       bindGo(root);
-      const m = document.getElementById('ekMore'); if (m) m.onclick = () => { sfx('click'); const d = data(); d.newDay.bonus = (d.newDay.bonus || 0) + 10; save(); vocab(); };
+      const m = document.getElementById('ekMore'); if (m) m.onclick = () => { sfx('click'); const d = data(), v = dayLv(d); v.bonus = (v.bonus || 0) + 10; save(); vocab(); };
       return;
     }
     const item = vq.list[vq.i], w = item.w, key = level + ':' + w.en;
@@ -285,7 +288,7 @@ const Eiken = (function () {
         // クイズの まちがいは 「すぐ 復習」に 回すだけ (箱は 下げない → 覚えた 記録が クイズで 消えない)
         if (ok) vq.ok++; else { vq.ng++; if (d.srs[key]) d.srs[key] = [cur[0], Date.now()]; }
       } else {
-        if (!d.srs[key]) d.newDay.n++;
+        if (!d.srs[key]) { d.newDay.n = (d.newDay.n || 0) + 1; dayLv(d).n++; }
         if (ok && !item.retry) { const nb = Math.min(cur[0] + 1, BOX_DAYS.length - 1); d.srs[key] = [nb, dueIn(BOX_DAYS[nb])]; vq.ok++; }
         else if (ok) { d.srs[key] = [Math.max(1, cur[0]), dueIn(1)]; vq.ok++; }
         // まちがい: 覚えた 単語は 1段 下げるだけ (1回の ミスで 0 に もどさない)。まだの 単語は 0 から

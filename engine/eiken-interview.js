@@ -20,21 +20,31 @@ const EikenInterview = (function () {
   function clearTimers() { timers.forEach(t => { clearTimeout(t); clearInterval(t); }); timers = []; }
 
   // ================= 音声認識 =================
-  let R = null, recOn = false, finalTxt = '', interim = '', onUpd = null;
+  let R = null, recOn = false, finalTxt = '', interim = '', onUpd = null, emptyEnds = 0, gotRes = false;
   function recStart(cb) {
     if (!SR) return false;
-    recAbort(); finalTxt = ''; interim = ''; recOn = true; onUpd = cb; mk(); return true;
+    recAbort(); finalTxt = ''; interim = ''; recOn = true; onUpd = cb; emptyEnds = 0; mk(); return true;
   }
   function mk() {
     try {
       R = new SR(); R.lang = 'en-US'; R.continuous = true; R.interimResults = true;
+      gotRes = false;
       R.onresult = e => {
-        interim = '';
+        interim = ''; gotRes = true; emptyEnds = 0;
         for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) finalTxt += r[0].transcript + ' '; else interim += r[0].transcript; }
         if (onUpd) onUpd((finalTxt + interim).trim());
       };
-      R.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { recOn = false; if (onUpd) onUpd(finalTxt.trim(), 'denied'); } };
-      R.onend = () => { if (recOn) mk(); };   // 無音で 切れても 録音中なら つなぎ直す
+      R.onerror = e => {
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { recOn = false; if (onUpd) onUpd(finalTxt.trim(), 'denied'); }
+        // 通信なし・マイクが 使えない: つなぎ直しても 同じ → すぐ 止めて 文字入力へ
+        else if (e.error === 'network' || e.error === 'audio-capture') { recOn = false; if (onUpd) onUpd(finalTxt.trim(), 'fail'); }
+      };
+      // 無音で 切れても 録音中なら つなぎ直す。ただし 何も 聞き取れない まま 3回 続けて 切れたら あきらめる (無限に くり返さない)
+      R.onend = () => {
+        if (!recOn) return;
+        if (!gotRes && ++emptyEnds >= 3) { recOn = false; if (onUpd) onUpd(finalTxt.trim(), 'fail'); return; }
+        setTimeout(() => { if (recOn) mk(); }, gotRes ? 0 : 400);
+      };
       R.start();
     } catch (e) {}
   }
@@ -185,14 +195,21 @@ const EikenInterview = (function () {
     const tick = () => {
       const s = Math.floor((Date.now() - t0) / 1000), el = $('ivTimer');
       if (el) el.textContent = opt.limit ? '⏱ 残り ' + Math.max(0, opt.limit - s) + '秒' : '⏱ ' + s + '秒' + (opt.soft && s > opt.soft ? ' (そろそろ まとめよう)' : '');
-      if (opt.limit && s >= opt.limit && recording) { api.speak('Thank you. Time\'s up.', 'W'); recStop(finish); }
+      if (opt.limit && s >= opt.limit && recording) { recording = false; clearInterval(iv); api.speak('Thank you. Time\'s up.', 'W'); recStop(finish); }   // 1回だけ
     };
     if (btn) btn.onclick = () => {
       if (!recording) {
         api.stopSpeak(); sfx('click');
         recording = true; t0 = Date.now(); btn.textContent = '■ 話し終わった'; btn.classList.add('on'); nx.disabled = true;
         tr.innerHTML = '<span class="ek-small">● 聞いています…</span>';
-        const ok = recStart((t, err) => { if (err === 'denied') { recAbort(); recording = false; tr.innerHTML = '<span class="ek-small">マイクが 許可されていません。文字で 入力してください。</span>'; document.querySelector('.iv-type').open = true; btn.remove(); return; } tr.innerHTML = '<span class="iv-said live">' + esc(t) + '</span>'; });
+        const ok = recStart((t, err) => {
+          if (err === 'denied') { recAbort(); recording = false; clearInterval(iv); tr.innerHTML = '<span class="ek-small">マイクが 許可されていません。文字で 入力してください。</span>'; document.querySelector('.iv-type').open = true; btn.remove(); return; }
+          if (err === 'fail') {   // 聞き取りが 使えない (通信・マイク): ここまでの 分を 残して 文字入力を 開く
+            recAbort(); recording = false; clearInterval(iv); btn.textContent = '🎤 もう一度 話す'; btn.classList.remove('on');
+            if (t) { finish(t); } else { tr.innerHTML = '<span class="ek-small">声を 聞き取れませんでした (通信か マイクを 確認)。もう一度 話すか、下に 文字で 入力しよう。</span>'; document.querySelector('.iv-type').open = true; }
+            return;
+          }
+          tr.innerHTML = '<span class="iv-said live">' + esc(t) + '</span>'; });
         if (!ok) { recording = false; return; }
         clearInterval(iv); iv = setInterval(tick, 500); timers.push(iv); tick();
       } else { sfx('click'); recStop(finish); }
