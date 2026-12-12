@@ -34,8 +34,17 @@ const VoicePack = (function () {
     A.onerror = () => { if (!me.dead) { cur = null; if (fallback) fallback(); else if (onEnd) onEnd(); } };
     A.src = BASE + key(text, role) + '.mp3';
     try { A.playbackRate = rate || 1; A.preservesPitch = true; } catch (e) {}
+    const fail = () => { if (me.dead) return; me.dead = true; clearInterval(me.w); cur = null; try { A.onended = A.onerror = null; A.pause(); } catch (e) {} if (fallback) fallback(); else if (onEnd) onEnd(); };
     const p = A.play();
-    if (p && p.catch) p.catch(() => { if (!me.dead) { cur = null; if (fallback) fallback(); else if (onEnd) onEnd(); } });
+    if (p && p.catch) p.catch(fail);
+    // 読み込みが 止まった (通信が 遅い・切れた) ときは 4秒で あきらめて ブラウザ音声へ — リスニングが 固まらない
+    let last = -1, still = 0;
+    me.w = setInterval(() => {
+      if (me.dead || cur !== me || A.ended) { clearInterval(me.w); return; }
+      if (A.currentTime === last) still++; else still = 0;
+      last = A.currentTime;
+      if (still >= 4) fail();
+    }, 1000);
     return true;
   }
   load();

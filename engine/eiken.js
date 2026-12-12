@@ -55,6 +55,8 @@ const Eiken = (function () {
     if (!e.newDay || e.newDay.d !== today()) e.newDay = { d: today(), n: 0 };
     return e;
   }
+  // n日後の 0時 (n=0 は 今すぐ)。「ちょうど 24時間後」だと 次の日 少し 早く 開くと 復習が 0 に 見えるため
+  function dueIn(n) { if (!n) return Date.now(); const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return d.getTime(); }
   function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   function save() { try { saveState(); } catch (e) {} }
   function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -80,13 +82,30 @@ const Eiken = (function () {
   // 음성 세대 번호: stopSpeak() 하면 증가 → 이전 세대의 콜백·이어 읽기는 모두 무시 (뒤로 가도 소리가 남는 버그 방지)
   let speakGen = 0;
   function onEikenPage() { const p = document.getElementById('pageEiken'); return !!(p && p.classList.contains('active')); }
+  // 再生速度 (練習用)。模試・CBT の 間は 本番と 同じ 1.0 に 固定
+  const SPEEDS = [[0.7, '🐢 0.7'], [0.85, '0.85'], [1, '1.0'], [1.15, '1.15'], [1.3, '🐇 1.3']];
+  let examMode = false;
+  function spd() { if (examMode) return 1; const v = +(data().spd || 1); return v >= 0.5 && v <= 2 ? v : 1; }
+  function speedBar() {
+    const cur = spd();
+    let h = '<div class="ek-spd"><span class="ek-spd-l">🔈 速さ</span>';
+    SPEEDS.forEach(([v, l]) => { h += '<button class="ek-spd-b' + (Math.abs(cur - v) < 0.01 ? ' on' : '') + '" data-spd="' + v + '">' + l + '</button>'; });
+    return h + '</div>';
+  }
+  function bindSpeed(root) {
+    root.querySelectorAll('[data-spd]').forEach(b => b.onclick = () => {
+      sfx('click'); data().spd = +b.dataset.spd; save();
+      root.querySelectorAll('[data-spd]').forEach(x => x.classList.toggle('on', x === b));
+    });
+  }
   function speak(text, role, onEnd, rate) {
     const gen = speakGen;
     const end = () => { if (gen === speakGen && onEnd) onEnd(); };
     if (!onEikenPage()) { end(); return; }
+    const r = (rate || 0.92) * spd();
     // 事前生成の 高音質音声 (Kokoro) が あれば それを 再生、なければ ブラウザ音声
-    if (typeof VoicePack !== 'undefined' && VoicePack.play(text, role || 'N', (rate || 0.92) / 0.92, end, () => { if (gen === speakGen) tts(text, role, end, rate); })) return;
-    tts(text, role, end, rate);
+    if (typeof VoicePack !== 'undefined' && VoicePack.play(text, role || 'N', r / 0.92, end, () => { if (gen === speakGen) tts(text, role, end, r); })) return;
+    tts(text, role, end, r);
   }
   function tts(text, role, end, rate) {
     if (!('speechSynthesis' in window)) { end(); return; }
@@ -108,14 +127,17 @@ const Eiken = (function () {
       if (gen !== speakGen || !onEikenPage()) return;
       if (i >= items.length) { if (done) done(); return; }
       const it = items[i++];
-      speak(it[1], it[0], () => setTimeout(next, 350));
+      // mp3 が 止まって 終わりの 合図が 来なくても 先に 進む (リスニングが 固まるのを 防ぐ)
+      let fired = false; const adv = () => { if (fired) return; fired = true; clearTimeout(wd); setTimeout(next, 350); };
+      const wd = setTimeout(() => { if (gen === speakGen) adv(); }, (it[1].split(/\s+/).length / (1.6 * spd()) + 4) * 1000);
+      speak(it[1], it[0], adv);
     })();
   }
   // 다른 화면으로 나가거나 앱이 백그라운드로 가면 즉시 정지
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopSpeak(); });
   window.addEventListener('pagehide', stopSpeak);
   try {
-    new MutationObserver(() => { if (!onEikenPage()) { stopSpeak(); if (typeof EikenInterview !== 'undefined') EikenInterview.stop(); } })
+    new MutationObserver(() => { if (!onEikenPage()) { stopSpeak(); cbtStop(); if (typeof EikenInterview !== 'undefined') EikenInterview.stop(); } })
       .observe(document.getElementById('pageEiken') || document.body, { attributes: true, attributeFilter: ['class'] });
   } catch (e) {}
 
@@ -126,10 +148,14 @@ const Eiken = (function () {
   function header(title, sub) {
     return '<div class="ek-head"><button class="ek-back" data-go="home">← 道場</button><div><div class="ek-title">' + title + '</div>' + (sub ? '<div class="ek-sub">' + sub + '</div>' : '') + '</div></div>';
   }
+  let inMock = false;   // 模擬試験の 途中 (筆記・リスニング)
   function bindGo(root) {
-    root.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { sfx('click'); stopSpeak(); go(b.dataset.go); });
+    root.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
+      if (inMock && !confirm('模擬試験を 中断して もどりますか? (ここまでの 答えは 残りません)')) return;
+      sfx('click'); stopSpeak(); go(b.dataset.go);
+    });
   }
-  function go(v) { if (v === 'k1') { k1 = true; v = 'p1'; } else if (v !== 'p1') k1 = false; view = v; ({ home: home, vocab: vocab, quiz: quiz, wlist: wlist, p1: part1, listen: listen, write: writeList, read: readList, mock: mockIntro, interview: interview }[v] || home)(); const p = document.getElementById('pageEiken'); if (p) p.scrollTop = 0; }
+  function go(v) { examMode = false; inMock = false; cbtStop(); if (v === 'k1') { k1 = true; v = 'p1'; } else if (v !== 'p1') k1 = false; view = v; ({ home: home, vocab: vocab, quiz: quiz, wlist: wlist, p1: part1, listen: listen, write: writeList, read: readList, mock: mockIntro, cbt: cbtIntro, interview: interview }[v] || home)(); const p = document.getElementById('pageEiken'); if (p) p.scrollTop = 0; }
 
   // ---------- 홈 ----------
   let pos = 'all';
@@ -153,11 +179,13 @@ const Eiken = (function () {
     h += '<div class="ek-pos">';
     POS.forEach(p => {
       const st = vocabStats(level, p.id);
-      h += '<button class="ek-pos-b' + (pos === p.id ? ' on' : '') + '" data-pos="' + p.id + '"><span class="ek-pos-n">' + p.icon + ' ' + p.name + '</span><span class="ek-pos-c">' + st.mastered + ' / ' + st.total + '</span><span class="ek-pos-m"><i style="width:' + pct(st.mastered, st.total) + '%"></i></span></button>';
+      h += '<button class="ek-pos-b' + (pos === p.id ? ' on' : '') + '" data-pos="' + p.id + '"><span class="ek-pos-n">' + p.icon + ' ' + p.name + '</span><span class="ek-pos-c">✅' + st.mastered + ' 📒' + st.learning + ' / ' + st.total + '</span><span class="ek-pos-m"><i style="width:' + pct(st.mastered, st.total) + '%"></i><i class="l" style="width:' + pct(st.learning, st.total) + '%"></i></span></button>';
     });
     h += '</div>';
     h += '<div class="ek-today-row"><span>🔁 復習 <b>' + vs.due + '</b></span><span>🆕 新しい 単語 <b>' + Math.min(newLeft, vs.fresh) + '</b></span><span>✅ 覚えた <b>' + vs.mastered + '</b> / ' + vs.total + '</span></div>';
     h += '<div class="ek-meter"><i style="width:' + pct(vs.mastered, vs.total) + '%"></i><i class="l" style="width:' + pct(vs.learning, vs.total) + '%"></i></div>';
+    h += '<div class="ek-today-row ek-today-row2"><span>📒 練習中 <b>' + vs.learning + '</b>語</span><span>📅 きょう 新しく 学んだ <b>' + (e.newDay.n || 0) + '</b>語</span><span>📚 これまでに 学んだ <b>' + (vs.mastered + vs.learning) + '</b>語</span></div>';
+    h += '<p class="ek-small ek-srs-note">✅「覚えた」は 日を あけて 正解を 重ねた 単語 (きょう → 1日後 → 2日後 → 4日後 で 4回 正解)。きょう 正解した 単語は 📒 練習中 に ちゃんと 記録されて、次の 日の 復習で 出てきます。</p>';
     h += '<button class="ek-primary" data-go="vocab">' + (pos === 'all' ? '' : POS_NAME[pos] + 'を ') + 'トレーニング 開始 →</button>';
     h += '<div class="ek-row2"><button class="ek-secondary" data-go="quiz">⚡ 10問 クイズ</button><button class="ek-secondary" data-go="wlist">📋 単語リスト</button></div></div>';
 
@@ -170,6 +198,7 @@ const Eiken = (function () {
       { go: 'read', icon: '📖', name: '長文読解', sub: n('read') ? '空所補充 · 内容一致 ' + n('read') + '題 · 解いた ' + SET('read').filter(r => e.read[r.id]).length : '準備中', ok: n('read') > 0 },
       { go: 'interview', icon: '🎤', name: '面接 (二次)', sub: (typeof EIKEN_INTERVIEW !== 'undefined' ? EIKEN_INTERVIEW[level].length + 'カード · ' : '') + (level === 'p1' ? 'ナレーション + 4問' : '音読 + 4問') + ' · 音声認識', ok: typeof EikenInterview !== 'undefined' },
       ...(level === 'p1' && typeof EIKEN_1K_PART1 !== 'undefined' ? [{ go: 'k1', icon: '🎓', name: '1級 チャレンジ (大問1)', sub: EIKEN_1K_PART1.length + '問 · 正答率 ' + rate(e.k1p1 || {}), ok: true }] : []),
+      { go: 'cbt', icon: '💻', name: 'S-CBT 本番リハーサル', sub: 'パソコン受験の 画面で 練習 · リスニング 1回・残り時間・見直し・タイピング', ok: true },
       { go: 'mock', icon: '⏱', name: '模擬試験 (本番形式)', sub: '全 ' + mockPlan().n + '回 · ' + (level === 'p1' ? '筆記31問 + 作文2題 + リスニング29問' : '筆記31問 + 作文2題 + リスニング30問'), ok: true },
     ];
     h += '<div class="ek-grid">';
@@ -178,7 +207,7 @@ const Eiken = (function () {
     h += '<div class="ek-note">📚 ここの 問題は すべて 英検の 形式に 合わせた オリジナル問題です。本物の 過去問は 英検の 公式サイトで 解けます → <a href="' + OFFICIAL[level] + '" target="_blank" rel="noopener">' + (g2 ? '2級' : '準1級') + 'の 過去問ページ</a></div>';
     area().innerHTML = h;
     bindGo(area());
-    area().querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { sfx('click'); level = b.dataset.lv; home(); });
+    area().querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { sfx('click'); level = b.dataset.lv; data().lv = level; save(); home(); });
     area().querySelectorAll('[data-pos]').forEach(b => b.onclick = () => { sfx('click'); pos = b.dataset.pos; home(); });
   }
 
@@ -211,7 +240,7 @@ const Eiken = (function () {
         (more ? '<button class="ek-primary" id="ekMore">🆕 もっと 新しい 単語 (+10)</button>' : '') +
         '<button class="ek-secondary" data-go="quiz">⚡ 10問 クイズ</button><button class="ek-secondary" data-go="home">道場に もどる</button></div>';
       bindGo(root);
-      const m = document.getElementById('ekMore'); if (m) m.onclick = () => { sfx('click'); e.newDay.bonus = (e.newDay.bonus || 0) + 10; save(); vocab(); };
+      const m = document.getElementById('ekMore'); if (m) m.onclick = () => { sfx('click'); const d = data(); d.newDay.bonus = (d.newDay.bonus || 0) + 10; save(); vocab(); };
       return;
     }
     if (vq.i >= vq.list.length) {
@@ -221,7 +250,7 @@ const Eiken = (function () {
         (more ? '<button class="ek-secondary" id="ekMore">🆕 新しい 単語を もっと (+10)</button>' : '') +
         '<button class="ek-secondary" data-go="home">道場に もどる</button></div>';
       bindGo(root);
-      const m = document.getElementById('ekMore'); if (m) m.onclick = () => { sfx('click'); e.newDay.bonus = (e.newDay.bonus || 0) + 10; save(); vocab(); };
+      const m = document.getElementById('ekMore'); if (m) m.onclick = () => { sfx('click'); const d = data(); d.newDay.bonus = (d.newDay.bonus || 0) + 10; save(); vocab(); };
       return;
     }
     const item = vq.list[vq.i], w = item.w, key = level + ':' + w.en;
@@ -229,8 +258,9 @@ const Eiken = (function () {
     // 출제 형식: 영→일 / 일→영 (box≥2) / 듣기 (box≥1)
     const r = Math.random();
     const type = s[0] >= 2 && r < 0.35 ? 'ja' : s[0] >= 1 && r > 0.75 ? 'ear' : 'en';
-    const same = wordList(level, w.pos).filter(x => x.en !== w.en);
-    const pool = same.length >= 3 ? same : wordList(level).filter(x => x.en !== w.en);
+    const okD = x => x.en !== w.en && x.ja !== w.ja;   // 同じ 意味の 単語は 選択肢に 入れない (正解が 2つに 見える)
+    const same = wordList(level, w.pos).filter(okD);
+    const pool = same.length >= 3 ? same : wordList(level).filter(okD);
     const opts = shuffle([w].concat(shuffle(pool).slice(0, 3)));
     const tag = '<span class="ek-tag">' + POS_NAME[w.pos] + '</span>';
     let h = header(title, (vq.i + 1) + ' / ' + vq.list.length + (vq.mode === 'quiz' ? '' : s[0] ? ' ・ 復習' : ' ・ 🆕 新しい 単語'));
@@ -250,13 +280,16 @@ const Eiken = (function () {
       root.querySelectorAll('.ek-opt').forEach((x, k) => { x.disabled = true; if (opts[k] === w) x.classList.add('ok'); });
       if (!ok) b.classList.add('ng');
       sfx(ok ? 'unlock' : 'wrong'); if (typeof Study !== 'undefined') Study.log('eiken', ok, 'vocab'); 
+      const d = data(), cur = d.srs[key] || [0, 0];   // 画面を 作った あとに 記録が 読み直されても 正しい 所に 書く
       if (vq.mode === 'quiz') {
-        if (ok) vq.ok++; else { vq.ng++; if (e.srs[key]) e.srs[key] = [Math.max(0, s[0] - 1), Date.now()]; }
+        // クイズの まちがいは 「すぐ 復習」に 回すだけ (箱は 下げない → 覚えた 記録が クイズで 消えない)
+        if (ok) vq.ok++; else { vq.ng++; if (d.srs[key]) d.srs[key] = [cur[0], Date.now()]; }
       } else {
-        if (!e.srs[key]) e.newDay.n++;
-        if (ok && !item.retry) { const nb = Math.min(s[0] + 1, BOX_DAYS.length - 1); e.srs[key] = [nb, Date.now() + BOX_DAYS[nb] * DAY]; vq.ok++; }
-        else if (ok) { e.srs[key] = [1, Date.now() + DAY]; vq.ok++; }
-        else { e.srs[key] = [0, Date.now()]; vq.ng++; vq.list.push({ w: w, retry: true }); }
+        if (!d.srs[key]) d.newDay.n++;
+        if (ok && !item.retry) { const nb = Math.min(cur[0] + 1, BOX_DAYS.length - 1); d.srs[key] = [nb, dueIn(BOX_DAYS[nb])]; vq.ok++; }
+        else if (ok) { d.srs[key] = [Math.max(1, cur[0]), dueIn(1)]; vq.ok++; }
+        // まちがい: 覚えた 単語は 1段 下げるだけ (1回の ミスで 0 に もどさない)。まだの 単語は 0 から
+        else { d.srs[key] = [cur[0] >= MASTER_BOX ? cur[0] - 1 : 0, Date.now()]; vq.ng++; vq.list.push({ w: w, retry: true }); }
       }
       save();
       speak(w.en, 'N');
@@ -268,14 +301,14 @@ const Eiken = (function () {
   // ---------- 単語リスト ----------
   function wlist() {
     const e = data(), list = wordList(level, pos);
-    const mark = w => { const s = e.srs[level + ':' + w.en]; return !s ? '' : s[0] >= MASTER_BOX ? '✅' : '🔁'; };
+    const mark = w => { const s = e.srs[level + ':' + w.en]; if (!s) return ''; if (s[0] >= MASTER_BOX) return '✅'; let d = ''; for (let k = 0; k < MASTER_BOX; k++) d += k < s[0] ? '●' : '○'; return '<span class="ek-dots" title="練習中">' + d + '</span>'; };
     let h = header('📋 単語リスト', sub() + ' · ' + list.length + '語');
     h += '<div class="ek-pos small">';
     POS.forEach(p => { h += '<button class="ek-pos-b' + (pos === p.id ? ' on' : '') + '" data-pos="' + p.id + '"><span class="ek-pos-n">' + p.icon + ' ' + p.name + '</span></button>'; });
-    h += '</div><p class="ek-small">タップすると 発音を 聞けます。✅ 覚えた · 🔁 練習中</p><div class="ek-wl">';
+    h += '</div>' + speedBar() + '<p class="ek-small">タップすると 発音を 聞けます。✅ 覚えた · ●●○○ 練習中 (● = 正解の 回数、4つで 覚えた)</p><div class="ek-wl">';
     list.forEach((w, i) => { h += '<button class="ek-wl-r" data-i="' + i + '"><span class="ek-wl-m">' + mark(w) + '</span><b>' + esc(w.en) + '</b><span>' + esc(w.ja) + '</span></button>'; });
     h += '</div>';
-    area().innerHTML = h; bindGo(area());
+    area().innerHTML = h; bindGo(area()); bindSpeed(area());
     area().querySelectorAll('[data-pos]').forEach(b => b.onclick = () => { sfx('click'); pos = b.dataset.pos; wlist(); });
     area().querySelectorAll('.ek-wl-r').forEach(b => b.onclick = () => { stopSpeak(); speak(list[+b.dataset.i].en, 'N'); });
   }
@@ -309,7 +342,7 @@ const Eiken = (function () {
     area().innerHTML = h; bindGo(area());
     area().querySelectorAll('[data-tag]').forEach(b => b.onclick = () => { sfx('click'); p1opt.tag = b.dataset.tag; part1(); });
     const pool = () => set.map((q, i) => i).filter(i => p1opt.tag === 'all' || set[i].tag === p1opt.tag);
-    const score = i => { const r = rec[i]; return r ? (r[1] * 2 - r[0]) : 5; };
+    const score = i => { const r = rec[i]; return r ? (r[1] > 0 ? 6 + r[1] * 2 - r[0] : -1 - r[0]) : 2; };   // まちがえた 問題 > まだの 問題 > 正解した 問題
     const start = list => { sfx('click'); pq = { list: list, i: 0, ok: 0 }; part1Q(); };
     document.getElementById('p1Go10').onclick = () => start(shuffle(shuffle(pool()).sort((a, b) => score(b) - score(a)).slice(0, 10)));
     document.getElementById('p1GoWrong').onclick = () => start(shuffle(pool().filter(i => rec[i] && rec[i][1] > 0 && rec[i][1] >= rec[i][0])).slice(0, 10));
@@ -362,7 +395,7 @@ const Eiken = (function () {
     if (part === undefined) return listenMenu();
     lpart = part;
     const rec = REC('listen'), all = SET('listen');
-    const score = i => { const r = rec[i] || rec[i + '.0']; return r ? (r[1] * 2 - r[0]) : 5; };
+    const score = i => { const r = rec[i] || rec[i + '.0']; return r ? (r[1] > 0 ? 6 + r[1] * 2 - r[0] : -1 - r[0]) : 2; };
     const pick = shuffle(all.map((x, i) => i).filter(i => !part || all[i].part === part)).sort((a, b) => score(b) - score(a)).slice(0, 10);
     lq = { list: shuffle(pick), i: 0, ok: 0, total: 0, part: part }; listenQ();
   }
@@ -370,11 +403,11 @@ const Eiken = (function () {
     const rec = REC('listen'), all = SET('listen');
     const sub = part => { const o = {}; Object.keys(rec).forEach(k => { const it = all[parseInt(k, 10)]; if (it && (!part || it.part === part)) o[k] = rec[k]; }); return o; };
     const cnt = part => all.filter(x => !part || x.part === part).length;
-    let h = header('リスニング', 'パートを えらぼう') + '<div class="ek-box"><p class="ek-small">本番と 同じ パート分けで 練習できるよ。苦手な パートを 集中して やってみよう。まちがえた 問題ほど 出やすく なる。</p></div><div class="ek-grid">';
+    let h = header('リスニング', 'パートを えらぼう') + '<div class="ek-box"><p class="ek-small">本番と 同じ パート分けで 練習できるよ。苦手な パートを 集中して やってみよう。まちがえた 問題ほど 出やすく なる。</p>' + speedBar() + '<p class="ek-small">速さは 練習用。慣れたら 1.0 (本番の 速さ) や 1.15 で 聞いてみよう。模擬試験は いつも 1.0。</p></div><div class="ek-grid">';
     h += '<button class="ek-card" data-lp="0"><span class="ek-card-icon">🎧</span><span class="ek-card-name">ミックス (全パート)</span><span class="ek-card-sub">' + cnt(0) + '問 · 正答率 ' + rate(sub(0)) + '</span></button>';
     LPARTS().forEach(([n, nm, ds]) => { h += '<button class="ek-card" data-lp="' + n + '"><span class="ek-card-icon">' + ['', '💬', '📢', '🏃'][n] + '</span><span class="ek-card-name">Part ' + n + ' ' + nm + '</span><span class="ek-card-sub">' + ds + '<br>' + cnt(n) + '問 · 正答率 ' + rate(sub(n)) + '</span></button>'; });
     h += '</div>';
-    const root = area(); root.innerHTML = h; bindGo(root);
+    const root = area(); root.innerHTML = h; bindGo(root); bindSpeed(root);
     root.querySelectorAll('[data-lp]').forEach(b => b.onclick = () => { sfx('click'); listen(+b.dataset.lp); });
   }
   // 문항 정규화: 복수 설문 (準1級 Part2 = 1지문 2문) · Situation (Part3 = 문제지에 인쇄, 음성 아님)
@@ -395,19 +428,20 @@ const Eiken = (function () {
     let h = header('リスニング', (lq.i + 1) + ' / ' + lq.list.length + ' ・ Part ' + it.part + partName + (it.qs.length > 1 ? ' (' + it.qs.length + '問)' : ''));
     if (it.situation) h += '<div class="ek-box ek-situation"><div class="ek-script-h">📄 Situation (問題用紙に 印刷されている 文)</div><p>' + esc(it.situation) + '</p><div class="ek-sit-q">' + esc(it.qs[0].q) + '</div></div>';
     h += '<div class="ek-box ek-center"><div class="ek-listen-ico" id="ekWave">🎧</div><p class="ek-small" id="ekStatus">' + (it.situation ? 'Situation と 質問を 読んだら ▶ (本番は 10秒)' : '▶ を 押して 英語を 聞こう (本番は 1回 だけ!)') + '</p>';
-    h += '<button class="ek-primary" id="ekPlay">▶ 再生</button></div><div id="ekQ"></div>';
-    root.innerHTML = h; bindGo(root);
+    h += '<button class="ek-primary" id="ekPlay">▶ 再生</button>' + speedBar() + '</div><div id="ekQ"></div>';
+    root.innerHTML = h; bindGo(root); bindSpeed(root);
     let plays = 0, qi = 0;
     const status = t => { const el = document.getElementById('ekStatus'); if (el) el.textContent = t; };
     const finish = () => {
       let sc = '<div class="ek-script"><div class="ek-script-h">📜 スクリプト</div>';
-      it.lines.forEach(l => { sc += '<p><b>' + ({ W: '★', M: '☆', N: '' }[l[0]]) + '</b>' + esc(l[1]) + '</p>'; });
+      it.lines.forEach((l, k) => { sc += '<p class="ek-sline" data-sl="' + k + '"><b>' + ({ W: '★', M: '☆', N: '' }[l[0]]) + '</b>' + esc(l[1]) + ' <span class="ek-sl-say">🔊</span></p>'; });
       it.qs.forEach((q, k) => { sc += '<p class="ek-script-q">Q' + (it.qs.length > 1 ? (k + 1) : '') + ': ' + esc(q.q) + '</p>'; });
-      sc += '</div>';
+      sc += '<p class="ek-small">文を タップすると その 文だけ 聞けるよ (シャドーイングに)。</p></div>';
       const box = document.createElement('div');
       box.innerHTML = sc + '<button class="ek-secondary" id="ekAgain">🔁 もう一度 聞く</button><button class="ek-primary" id="ekNext">次へ →</button>';
       document.getElementById('ekQ').appendChild(box);
       document.getElementById('ekAgain').onclick = () => speakSeq(it.lines);
+      box.querySelectorAll('[data-sl]').forEach(pp => pp.onclick = () => { stopSpeak(); const l = it.lines[+pp.dataset.sl]; speak(l[1], l[0]); });
       document.getElementById('ekNext').onclick = () => { stopSpeak(); lq.i++; listenQ(); };
     };
     const askQ = () => {
@@ -436,7 +470,7 @@ const Eiken = (function () {
         const rec = REC('listen'); const key = it.qs.length > 1 ? li + '.' + qi : li; const r = rec[key] || [0, 0]; r[ok ? 0 : 1]++; rec[key] = r; save();
         wrap.querySelector('.ek-lfb').innerHTML = '<div class="ek-fb ' + (ok ? 'ok' : 'ng') + '"><div class="ek-fb-h">' + (ok ? '🎉 正解!' : '✗ 正解は 「' + esc(q.options[q.answer]) + '」') + '</div><div class="ek-fb-exp">💡 ' + esc(q.exp) + '</div></div>';
         qi++;
-        if (qi < it.qs.length) { const g = speakGen; setTimeout(() => { if (g === speakGen && document.getElementById('ekQ')) askQ(); }, 600); } else finish();
+        if (qi < it.qs.length) { const myLq = lq, myI = lq.i; setTimeout(() => { if (lq === myLq && lq.i === myI && document.getElementById('ekQ')) askQ(); }, 600); } else finish();
       });
     };
     document.getElementById('ekPlay').onclick = () => {
@@ -602,6 +636,7 @@ const Eiken = (function () {
     return h + '</div>';
   }
   function mockRead() {
+    inMock = true;
     const set = P1SET();
     let n = 0;
     let h = header('⏱ 模擬試験 ・ 筆記' + (mk.no ? ' 第' + mk.no + '回' : ''), '経過 ' + mins() + '分 / 目安 ' + MOCK[mk.level].min + '分');
@@ -655,6 +690,7 @@ const Eiken = (function () {
     return h;
   }
   function mockListen() {
+    examMode = true; inMock = true;
     const root = area();
     if (mk.li >= mk.lis.length) return mockResult();
     const idx = mk.lis[mk.li], it = normListen(SET('listen')[idx]);
@@ -698,7 +734,7 @@ const Eiken = (function () {
     return h + '</div>';
   }
   function mockResult() {
-    stopSpeak();
+    stopSpeak(); inMock = false;
     const set = P1SET(), wrong = [], ps = {};
     const tally = (k, ok) => { const v = ps[k] || (ps[k] = [0, 0]); v[1]++; if (ok) v[0]++; };
     let r1 = 0, rTotal = 0;
@@ -720,9 +756,181 @@ const Eiken = (function () {
       h += '<div class="ek-mock-sec">❗ まちがえた 問題 (' + wrong.length + ')</div>';
       wrong.forEach(w => { h += '<div class="ek-box ek-mw"><div class="ek-small">' + esc(w.sec) + '</div><div class="ek-fb-en">' + esc(w.q) + '</div><div class="ek-fb-h">正解: ' + esc(w.a) + '</div><div class="ek-fb-exp">💡 ' + esc(w.exp) + '</div></div>'; });
     }
-    h += '<button class="ek-primary" data-go="mock">もう一度 受ける</button><button class="ek-secondary" data-go="home">道場に もどる</button>';
+    h += '<button class="ek-primary" data-go="' + (mk.wasCbt ? 'cbt' : 'mock') + '">もう一度 受ける</button><button class="ek-secondary" data-go="home">道場に もどる</button>';
     area().innerHTML = h; bindGo(area());
     const p = document.getElementById('pageEiken'); if (p) p.scrollTop = 0;
+  }
+
+  // ---------- 💻 S-CBT 本番リハーサル ----------
+  // 本番の 順番: スピーキング → リスニング → リーディング → ライティング (公式: eiken.or.jp/s-cbt/test/)
+  // リスニング: 音声 1回・残り時間は 表示されない・解答時間が 終わると 次へ。リーディング/ライティング: 右上に 残り時間、時間内は 前に もどって 直せる
+  const CBT_T = { g2: { L: 25, RW: 85, S: 15 }, p1: { L: 30, RW: 90, S: 15 } };
+  const CBT_ANS_SEC = 10;   // リスニング 1問の 解答時間 (秒)
+  let cbtTimer = null, cbtGen = 0;
+  function cbtStop() { cbtGen++; if (cbtTimer) { clearInterval(cbtTimer); cbtTimer = null; } const w = area(); if (w) w.classList.remove('ek-wide'); }
+  function cbtAlive(g) { return g === cbtGen && onEikenPage() && mk && mk.cbt; }
+  function cbtIntro() {
+    const T = CBT_T[level], P = mockPlan(), g2 = level === 'g2';
+    let h = header('💻 S-CBT 本番リハーサル', (g2 ? '2級' : '準1級') + ' ・ パソコンで 受ける 英検の 練習');
+    h += '<div class="ek-box"><div class="ek-fb-h">本番の 流れ (1日で 4技能)</div><ol class="ek-cbt-flow">';
+    h += '<li><b>🎤 スピーキング ' + T.S + '分</b> — ヘッドセットの マイクに 向かって 話す (録音)。面接官は いない。</li>';
+    h += '<li><b>🎧 リスニング ' + T.L + '分</b> — 選択肢を マウスで クリック。<u>残り時間は 表示されない</u>。音声は 1回。</li>';
+    h += '<li><b>📖 リーディング + ✍ ライティング ' + T.RW + '分</b> — 画面の 右上に 残り時間。時間内なら 前の 問題に もどって 直せる。ライティングは 申し込みで 選んだ「タイピング」か「手書き」。</li></ol>';
+    h += '<button class="ek-secondary" data-go="interview">🎤 まず スピーキング (面接と 同じ 形式) を 練習する</button></div>';
+    h += '<div class="ek-box"><div class="ek-fb-h">🧭 本番の コツ</div><ul class="ek-mock-ul">';
+    h += '<li>🎧 音声が 流れる 前に 選択肢を 読んで、何を 聞かれそうか 予想する。答えたら すぐ 次の 選択肢へ。</li>';
+    h += '<li>📖 迷ったら「🚩 見直し」を つけて 先へ。最後に「解答状況」で 未解答 0 を 確認 (まちがえても 減点なし → 全部 うめる)。</li>';
+    h += '<li>⏱ 時間の 目安 (' + T.RW + '分): 大問1 約10分 → 長文 約35分 → 要約 約15分 → 意見 約20分 → 見直し。</li>';
+    h += '<li>⌨ タイピングは 1分に 30文字 くらい 打てれば 十分 (英検 公式の 目安)。</li>';
+    h += '<li>🎤 だまって いると 点に ならない。わからなくても 英語で 何か 言う。</li></ul></div>';
+    h += '<div class="ek-mock-sec">リハーサルを はじめる (🎧 リスニング → 📖 リーディング → ✍ ライティング)</div>';
+    h += '<div class="ek-grid ek-mock-grid">';
+    for (let k = 0; k < P.n; k++) h += '<button class="ek-card real" data-cbt="' + k + '"><span class="ek-card-icon">💻</span><span class="ek-card-name">第' + (k + 1) + '回</span><span class="ek-card-sub">模擬試験と 同じ 問題を CBT 画面で</span></button>';
+    h += '</div><button class="ek-secondary" id="cbtRand">🎲 ランダム問題で リハーサル</button>';
+    area().innerHTML = h; bindGo(area());
+    area().querySelectorAll('[data-cbt]').forEach(b => b.onclick = () => { sfx('click'); mk = buildFixed(+b.dataset.cbt); cbtBegin(); });
+    document.getElementById('cbtRand').onclick = () => { sfx('click'); mk = buildMock(); cbtBegin(); };
+  }
+  function cbtBar(sec, mid, right) {
+    return '<div class="ek-cbt-bar"><button class="ek-cbt-quit" id="cbtQuit">✕ 中断</button><div class="ek-cbt-sec">' + sec + '</div><div class="ek-cbt-mid">' + (mid || '') + '</div><div class="ek-cbt-time" id="cbtTime">' + (right || '') + '</div></div>';
+  }
+  function bindQuit() { const q = document.getElementById('cbtQuit'); if (q) q.onclick = () => { if (!confirm('リハーサルを 中断して もどりますか? (記録は 残りません)')) return; cbtStop(); stopSpeak(); go('cbt'); }; }
+  function cbtBegin() {
+    cbtStop(); mk.cbt = true; mk.li = 0; mk.lo = {}; mk.ro = {}; mk.flag = {};
+    area().classList.add('ek-wide');
+    let h = cbtBar('🎧 リスニング', '', '') + '<div class="ek-box ek-center ek-cbt-ready"><div class="ek-big">🎧</div><p>リスニングを はじめます。<br>音声は <b>1回だけ</b>。解答時間 (' + CBT_ANS_SEC + '秒) が 終わると 自動で 次の 問題へ 進みます。<br>本番と 同じく 残り時間は 表示されません。</p><p class="ek-small">イヤホンか ヘッドホンを つけよう。速さは 本番 (1.0)。</p><button class="ek-primary" id="cbtGoL">▶ リスニング 開始</button></div>';
+    area().innerHTML = h; bindQuit();
+    document.getElementById('cbtGoL').onclick = () => { sfx('click'); examMode = true; mk.lt0 = Date.now(); cbtListen(); };
+    const p = document.getElementById('pageEiken'); if (p) p.scrollTop = 0;
+  }
+  function cbtListen() {
+    const g = ++cbtGen; examMode = true;
+    if (mk.li >= mk.lis.length) return cbtReadStart();
+    const idx = mk.lis[mk.li], it = normListen(SET('listen')[idx]);
+    let h = cbtBar('🎧 リスニング', 'No. ' + (mk.li + 1) + ' / ' + mk.lis.length + ' ・ Part ' + it.part, '');
+    h += '<div class="ek-cbt-body">';
+    if (it.situation) h += '<div class="ek-box ek-situation"><div class="ek-script-h">📄 Situation</div><p>' + esc(it.situation) + '</p><div class="ek-sit-q">' + esc(it.qs[0].q) + '</div></div>';
+    it.qs.forEach((q, qi) => {
+      const key = idx + '.' + qi; mk.lo[key] = mk.lo[key] || shuffle([0, 1, 2, 3]);
+      h += '<div class="ek-box ek-cbt-q">' + (it.qs.length > 1 ? '<div class="ek-mq-n">No.' + (mk.li + 1) + '-' + (qi + 1) + '</div>' : '') + '<div class="ek-cbt-opts">';
+      mk.lo[key].forEach((o, k) => { h += '<button class="ek-cbt-opt' + (mk.lans[key] === o ? ' sel' : '') + '" data-key="' + key + '" data-o="' + o + '"><span class="ek-cbt-rad"></span><span class="ek-cbt-num">' + (k + 1) + '</span>' + esc(q.options[o]) + '</button>'; });
+      h += '</div></div>';
+    });
+    h += '<div class="ek-cbt-status" id="ekStatus">' + (it.situation ? '📄 Situation と 質問を 読もう' : '👀 選択肢を 読もう') + '</div></div>';
+    area().innerHTML = h; bindQuit();
+    area().querySelectorAll('.ek-cbt-opt').forEach(b => b.onclick = () => {
+      mk.lans[b.dataset.key] = +b.dataset.o;
+      area().querySelectorAll('.ek-cbt-opt[data-key="' + b.dataset.key + '"]').forEach(x => x.classList.toggle('sel', x === b));
+    });
+    const status = t => { const el = document.getElementById('ekStatus'); if (el) el.textContent = t; };
+    const next = () => { if (!cbtAlive(g)) return; stopSpeak(); mk.li++; cbtListen(); };
+    const answerTime = () => {
+      if (!cbtAlive(g)) return;
+      status('✏ 解答時間');
+      setTimeout(next, CBT_ANS_SEC * 1000 * it.qs.length);
+    };
+    setTimeout(() => {
+      if (!cbtAlive(g)) return;
+      status('🔊 放送中… (1回のみ)');
+      const seq = it.lines.concat(it.qs.map((q, k) => ['N', (it.qs.length > 1 ? 'Number ' + (k + 1) + '. ' : 'Question. ') + q.q]));
+      // 音声が 終わらない 端末でも 止まらないように 長さから 計算した 上限で 次へ
+      const words = seq.reduce((n, l) => n + l[1].split(/\s+/).length, 0);
+      let fired = false; const once = () => { if (fired) return; fired = true; answerTime(); };
+      speakSeq(seq, once);
+      setTimeout(() => { if (cbtAlive(g)) once(); }, (words / 1.8 + seq.length * 0.8 + 6) * 1000);
+    }, it.situation ? 10000 : 3000);
+  }
+  // リーディング・ライティング: 1画面 1問、右上に 残り時間、前へ/次へ/見直し/解答状況
+  function cbtItems() {
+    if (mk.items) return mk.items;
+    const set = P1SET(), out = []; let n = 0;
+    mk.p1.forEach((it, k) => { n++; out.push({ t: 'p1', key: 'p1_' + k, n: n, sec: '大問1', q: set[it.i], order: it.order }); });
+    [['c', mk.cloze, '大問2'], ['t', mk.content, '大問3']].forEach(([sec, L, nm]) => L.forEach(r => {
+      const base = n;
+      r.questions.forEach((q, qi) => { n++; const key = sec + '_' + r.id + '_' + qi; mk.ro[key] = mk.ro[key] || shuffle([0, 1, 2, 3]); out.push({ t: 'pas', key: key, n: n, sec: nm, r: r, q: q, base: base, order: mk.ro[key] }); });
+    }));
+    [[mk.wsum, 'mkSum', 'W1'], [mk.wop, 'mkOp', 'W2']].forEach(([w, id, lab]) => { if (w) out.push({ t: 'w', key: id, n: lab, sec: 'ライティング', w: w }); });
+    return (mk.items = out);
+  }
+  function cbtReadStart() {
+    cbtStop(); examMode = false; mk.cbt = true; mk.stage = 'read'; mk.ri = 0; mk.t0 = Date.now();
+    mk.rwEnd = Date.now() + CBT_T[mk.level].RW * 60000;
+    area().classList.add('ek-wide');
+    cbtRead();
+  }
+  function fmtLeft() { const s = Math.max(0, Math.round((mk.rwEnd - Date.now()) / 1000)); return '⏱ 残り ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  function cbtRead() {
+    const g = ++cbtGen, items = cbtItems(), it = items[mk.ri];
+    area().classList.add('ek-wide');
+    const answered = x => x.t === 'w' ? wordCount(mk[x.key] || '') > 0 : mk.ans[x.key] !== undefined;
+    let h = cbtBar(it.t === 'w' ? '✍ ライティング' : '📖 リーディング', it.sec + ' ・ ' + (it.t === 'w' ? (it.w.type === 'summary' ? '要約' : '意見論述') : '(' + it.n + ')') + ' ・ ' + (mk.ri + 1) + ' / ' + items.length, fmtLeft());
+    h += '<div class="ek-cbt-body' + (it.t !== 'p1' ? ' split' : '') + '">';
+    if (it.t === 'p1') {
+      h += '<div class="ek-box ek-cbt-q"><div class="ek-cbt-instr">次の (　) に 入れるのに 最も 適切な ものを 選びなさい。</div><div class="ek-mq-n">(' + it.n + ')</div><div class="ek-q">' + esc(it.q.q).replace('( )', '<span class="ek-blank">(　　)</span>') + '</div>' + cbtOpts(it) + '</div>';
+    } else if (it.t === 'pas') {
+      let ps = '<div class="ek-cbt-pane ek-cbt-pas"><div class="ek-fb-h">' + esc(it.r.title) + '</div>';
+      it.r.paragraphs.forEach(p => { ps += '<p class="ek-passage">' + esc(p).replace(/\((\d)\)/g, (m, d) => '<span class="ek-blank' + (it.base + +d === it.n ? ' cur' : '') + '">( ' + (it.base + +d) + ' )</span>') + '</p>'; });
+      ps += '</div>';
+      const instr = it.r.type === 'cloze' ? '( ' + it.n + ' ) に 入る 最も 適切な ものを 選びなさい。' : '本文の 内容に 関して、最も 適切な 答えを 選びなさい。';
+      h += ps + '<div class="ek-cbt-pane"><div class="ek-box ek-cbt-q"><div class="ek-cbt-instr">' + instr + '</div><div class="ek-mq-n">(' + it.n + ')</div>' + (it.r.type === 'content' ? '<div class="ek-fb-h">' + esc(it.q.q) + '</div>' : '') + cbtOpts(it) + '</div></div>';
+    } else {
+      const w = it.w;
+      let ps = '<div class="ek-cbt-pane ek-cbt-pas">';
+      if (w.type === 'summary') w.passage.forEach(p => { ps += '<p class="ek-passage">' + esc(p) + '</p>'; });
+      else ps += '<p class="ek-passage"><b>TOPIC</b><br>' + esc(w.question) + '</p><p class="ek-points"><b>POINTS</b> ' + w.points.map(esc).join(' ・ ') + '</p>';
+      ps += '<p class="ek-instr">' + esc(w.instruction) + '</p></div>';
+      h += ps + '<div class="ek-cbt-pane"><textarea class="ek-text ek-cbt-text" id="cbtTa" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="ここに 英語で タイプしよう…">' + esc(mk[it.key] || '') + '</textarea><div class="ek-count" id="cbtCnt"></div></div>';
+    }
+    h += '</div><div class="ek-cbt-nav"><button class="ek-cbt-nb" id="cbtPrev"' + (mk.ri ? '' : ' disabled') + '>◀ 前へ</button>';
+    h += '<button class="ek-cbt-nb flag' + (mk.flag[it.key] ? ' on' : '') + '" id="cbtFlag">🚩 見直し</button>';
+    h += '<button class="ek-cbt-nb" id="cbtList">▦ 解答状況</button>';
+    h += mk.ri < items.length - 1 ? '<button class="ek-cbt-nb main" id="cbtNext">次へ ▶</button>' : '<button class="ek-cbt-nb main" id="cbtEnd">✔ 解答を 終了</button>';
+    h += '</div><div id="cbtPal"></div>';
+    area().innerHTML = h; bindQuit();
+    const p = document.getElementById('pageEiken'); if (p) p.scrollTop = 0;
+    area().querySelectorAll('.ek-cbt-opt').forEach(b => b.onclick = () => {
+      mk.ans[it.key] = +b.dataset.o;
+      area().querySelectorAll('.ek-cbt-opt').forEach(x => x.classList.toggle('sel', x === b));
+    });
+    const ta = document.getElementById('cbtTa');
+    if (ta) { const c = document.getElementById('cbtCnt'); const u = () => { mk[it.key] = ta.value; const k = wordCount(ta.value); c.textContent = k + ' 語 (目安 ' + it.w.min + '〜' + it.w.max + ')'; c.className = 'ek-count ' + (k < it.w.min ? 'low' : k > it.w.max ? 'high' : 'good'); }; ta.oninput = u; u(); }
+    const goTo = i => { sfx('click'); mk.ri = i; cbtRead(); };
+    document.getElementById('cbtPrev').onclick = () => { if (mk.ri) goTo(mk.ri - 1); };
+    const nx = document.getElementById('cbtNext'); if (nx) nx.onclick = () => goTo(mk.ri + 1);
+    const en = document.getElementById('cbtEnd'); if (en) en.onclick = () => cbtFinish(false);
+    document.getElementById('cbtFlag').onclick = e => { mk.flag[it.key] = !mk.flag[it.key]; e.currentTarget.classList.toggle('on', !!mk.flag[it.key]); };
+    document.getElementById('cbtList').onclick = () => {
+      const pal = document.getElementById('cbtPal');
+      if (pal.innerHTML) { pal.innerHTML = ''; return; }
+      const un = items.filter(x => !answered(x)).length;
+      let ph = '<div class="ek-box ek-cbt-palbox"><div class="ek-fb-h">▦ 解答状況 ・ 未解答 ' + un + ' ・ 🚩 ' + items.filter(x => mk.flag[x.key]).length + '</div><div class="ek-cbt-pal">';
+      items.forEach((x, i) => { ph += '<button class="ek-cbt-pn' + (answered(x) ? ' done' : '') + (mk.flag[x.key] ? ' flag' : '') + (i === mk.ri ? ' cur' : '') + '" data-pi="' + i + '">' + x.n + '</button>'; });
+      ph += '</div><p class="ek-small">■ 解答済み ・ □ 未解答 ・ 🚩 見直し。番号を 押すと その 問題へ。</p><button class="ek-primary" id="cbtEnd2">✔ 解答を 終了する</button></div>';
+      pal.innerHTML = ph;
+      pal.querySelectorAll('[data-pi]').forEach(b => b.onclick = () => goTo(+b.dataset.pi));
+      document.getElementById('cbtEnd2').onclick = () => cbtFinish(false);
+      pal.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    };
+    if (cbtTimer) clearInterval(cbtTimer);
+    cbtTimer = setInterval(() => {
+      if (!cbtAlive(g)) return;
+      const el = document.getElementById('cbtTime'); if (el) { el.textContent = fmtLeft(); el.classList.toggle('low', mk.rwEnd - Date.now() < 5 * 60000); }
+      if (Date.now() >= mk.rwEnd) cbtFinish(true);
+    }, 1000);
+  }
+  function cbtOpts(it) {
+    let h = '<div class="ek-cbt-opts">';
+    it.order.forEach((o, k) => { h += '<button class="ek-cbt-opt' + (mk.ans[it.key] === o ? ' sel' : '') + '" data-o="' + o + '"><span class="ek-cbt-rad"></span><span class="ek-cbt-num">' + (k + 1) + '</span>' + esc(it.q.options[o]) + '</button>'; });
+    return h + '</div>';
+  }
+  function cbtFinish(timeUp) {
+    const items = cbtItems();
+    const un = items.filter(x => x.t === 'w' ? !wordCount(mk[x.key] || '') : mk.ans[x.key] === undefined).length;
+    if (!timeUp && !confirm(un ? '未解答が ' + un + ' 問 あります。終了して 採点しますか?' : '解答を 終了して 採点しますか?')) return;
+    mk.rmin = Math.round((Date.now() - mk.t0) / 60000);
+    cbtStop(); stopSpeak(); mk.cbt = false; mk.wasCbt = true;
+    if (timeUp) alert('⏱ 時間です。解答を 終了します。');
+    mockResult();
   }
 
   // ---------- ライティング ----------
@@ -757,7 +965,7 @@ const Eiken = (function () {
       const n = wordCount(ta.value);
       cnt.className = 'ek-count ' + (n < w.min ? 'low' : n > w.max ? 'high' : 'good');
       cnt.textContent = n + ' 語 (目安 ' + w.min + '〜' + w.max + ')' + (n < w.min ? ' ・ もう少し' : n > w.max ? ' ・ 長すぎ' : ' ・ ちょうどいい!');
-      e.write[w.id] = ta.value; save();
+      data().write[w.id] = ta.value; save();
     };
     ta.oninput = upd; upd();
     document.getElementById('ekModel').onclick = () => {
@@ -786,7 +994,7 @@ const Eiken = (function () {
 
   // ---------- 진입 ----------
   function open(lv) {
-    if (lv) level = lv;
+    if (lv) level = lv; else { const sv = data().lv; if (sv === 'g2' || sv === 'p1') level = sv; }
     showPage('pageEiken');
     go('home');
   }
@@ -805,5 +1013,5 @@ const Eiken = (function () {
     k1 = true; P1SET().forEach(q => out.push(['N', q.q.replace('( )', q.options[q.answer])])); k1 = false;
     level = keep; return out;
   }
-  return { open: open, stop: stopAll, _speechTexts: speechTexts, _speak: speak, _vocabStats: vocabStats, _wordList: wordList };
+  return { open: open, stop: stopAll, _mk: () => mk, _speechTexts: speechTexts, _speak: speak, _vocabStats: vocabStats, _wordList: wordList };
 })();

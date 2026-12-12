@@ -218,3 +218,61 @@
 .ek-pbar-v { text-align: right; font-family: 'RocknRoll One'; font-size: 13px; }
 .ek-pbar-v small { font-family: 'Klee One'; font-size: 10px; color: #6a7a8a; }
 .ek-pbar-go { margin-top: 8px; }
+
+/* 速さ (リスニング 練習用) */
+.ek-spd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 10px 0 4px; justify-content: center; }
+.ek-spd-l { font-family: 'Klee One'; font-size: 13px; color: #3a4a5c; margin-right: 2px; }
+.ek-spd-b { border: 2px solid #cfe5e0; background: #fff; color: #1f5f6c; font-family: 'RocknRoll One'; font-size: 12px; padding: 4px 8px; border-radius: 999px; cursor: pointer; }
+.ek-spd-b.on { background: #2a7a8a; border-color: #2a7a8a; color: #fff; }
+.ek-sline { cursor: pointer; border-radius: 8px; padding: 2px 4px; margin: 2px -4px; }
+.ek-sline:active, .ek-sline:hover { background: #e6f3f0; }
+.ek-sl-say { font-size: 12px; opacity: 0.55; }
+.ek-today-row2 { margin-top: -4px; font-size: 13px; }
+.ek-today-row2 b { font-size: 16px; }
+.ek-srs-note { margin: 6px 0 0; line-height: 1.6; }
+.ek-dots { font-size: 10px; letter-spacing: 1px; color: #2a7a8a; }
+
+/* 💻 S-CBT リハーサル */
+.ek-wrap.ek-wide { max-width: 1180px; }
+.ek-cbt-flow { margin: 6px 0 4px; padding-left: 22px; font-family: 'Klee One'; font-size: 14px; line-height: 1.75; color: #2f3f4c; }
+.ek-cbt-flow li { margin-bottom: 6px; }
+.ek-cbt-bar { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 10px; background: #26323d; color: #fff; padding: 10px 12px; border-radius: 12px; margin-bottom: 12px; font-family: 'RocknRoll One'; font-size: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.18); }
+.ek-cbt-quit { border: 1px solid rgba(255,255,255,0.45); background: transparent; color: #fff; border-radius: 8px; padding: 4px 8px; font-size: 12px; cursor: pointer; }
+.ek-cbt-sec { white-space: nowrap; }
+.ek-cbt-mid { flex: 1; font-size: 12px; opacity: 0.85; font-family: 'Klee One'; }
+.ek-cbt-time { white-space: nowrap; font-variant-numeric: tabular-nums; background: rgba(255,255,255,0.12); padding: 3px 10px; border-radius: 8px; }
+.ek-cbt-time:empty { display: none; }
+.ek-cbt-time.low { background: #c4625e; }
+.ek-cbt-body.split { display: grid; grid-template-columns: 1fr; gap: 12px; }
+@media (min-width: 900px) {
+  .ek-cbt-body.split { grid-template-columns: 1.15fr 1fr; align-items: start; }
+  .ek-cbt-pas { max-height: calc(100vh - 300px); overflow-y: auto; position: sticky; top: 70px; }
+}
+.ek-cbt-pane { min-width: 0; }
+.ek-cbt-pas { background: #fff; border-radius: 14px; padding: 14px 16px; border: 2px solid #e2ebe8; }
+.ek-blank.cur { background: #ffe9a8; border-radius: 4px; }
+.ek-cbt-instr { font-family: 'Klee One'; font-size: 13px; color: #5a6a74; margin-bottom: 6px; }
+.ek-cbt-opts { display: grid; gap: 8px; margin-top: 10px; }
+.ek-cbt-opt { display: flex; align-items: center; gap: 10px; text-align: left; padding: 12px 14px; border-radius: 10px; border: 2px solid #d5dee2; background: #fff; font-family: Georgia, 'Times New Roman', serif; font-size: 16px; color: #1f3f4c; cursor: pointer; }
+.ek-cbt-opt:hover { border-color: #9cbac4; }
+.ek-cbt-rad { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #8aa1aa; flex-shrink: 0; box-sizing: border-box; }
+.ek-cbt-opt.sel { border-color: #2a6ad0; background: #eef4ff; }
+.ek-cbt-opt.sel .ek-cbt-rad { border: 5px solid #2a6ad0; }
+.ek-cbt-num { font-family: 'RocknRoll One'; font-size: 13px; color: #6a7a84; min-width: 12px; }
+.ek-cbt-status { text-align: center; font-family: 'Klee One'; font-size: 15px; color: #1f5f6c; margin: 12px 0; }
+.ek-cbt-text { min-height: 260px; }
+.ek-cbt-nav { position: sticky; bottom: 0; z-index: 4; display: flex; gap: 8px; margin-top: 14px; background: rgba(253,248,236,0.96); padding: 10px 0; }
+.ek-cbt-nb { flex: 1; padding: 12px 8px; border-radius: 10px; border: 2px solid #b8c7cc; background: #fff; color: #26323d; font-family: 'RocknRoll One'; font-size: 14px; cursor: pointer; }
+.ek-cbt-nb:disabled { opacity: 0.4; cursor: default; }
+.ek-cbt-nb.main { background: #2a6ad0; border-color: #2a6ad0; color: #fff; }
+.ek-cbt-nb.flag.on { background: #fff1d6; border-color: #e0a42a; }
+.ek-cbt-pal { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px; margin: 8px 0; }
+.ek-cbt-pn { position: relative; padding: 8px 0; border-radius: 8px; border: 2px solid #b8c7cc; background: #fff; font-family: 'RocknRoll One'; font-size: 13px; cursor: pointer; }
+.ek-cbt-pn.done { background: #2a6ad0; border-color: #2a6ad0; color: #fff; }
+.ek-cbt-pn.flag::after { content: '🚩'; position: absolute; top: -8px; right: -6px; font-size: 12px; }
+.ek-cbt-pn.cur { outline: 3px solid #e0a42a; outline-offset: 1px; }
+@media (max-width: 640px) {
+  .ek-cbt-bar { flex-wrap: wrap; padding-right: 60px; row-gap: 4px; }
+  .ek-cbt-mid { order: 5; flex-basis: 100%; }
+  .ek-cbt-nb { font-size: 13px; padding: 10px 4px; }
+}

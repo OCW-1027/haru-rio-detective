@@ -265,7 +265,42 @@ const SAVE_KEY = 'haruRioGameSave_v6';
 //     다시 순서대로 풀게 하려면 false 로 바꾼다. (게임 탭의 토큰 잠금은 별개)
 const UNLOCK_ALL = true;
 
+// 記録の 保護:
+//  1) loadState() が 走る 前の saveState() は 書かない (読み込み途中に 初期値で 上書きして 記録が 消えるのを 防ぐ)
+//  2) 別の タブ/ウィンドウ (ホーム画面アプリ と ブラウザ など) が 後から 保存していたら、古い 記録で 上書きしない:
+//     「前回 読んだ/保存した 時点」と くらべて このタブで 変わった ところだけを 新しい 記録に 重ねる (3方向マージ)
+//  3) 予備 (SAVE_KEY + '_bak') にも 10分ごとに 保存。本体が 壊れて 読めない ときは 予備から 戻す
+let _saveLoaded = false, _saveTs = 0, _saveSnap = null, _bakAt = 0;
+function _storedTs() { try { return +(localStorage.getItem(SAVE_KEY + '_ts') || 0); } catch (e) { return 0; } }
+function _isObj(x) { return x && typeof x === 'object' && !Array.isArray(x); }
+function _same(a, b) { return a === b || JSON.stringify(a) === JSON.stringify(b); }
+function _merge3(base, mine, theirs) {
+  if (_same(mine, base)) return theirs;              // このタブでは 変えていない → 新しい 方
+  if (theirs === undefined || _same(theirs, base)) return mine;   // 向こうは 変えていない → こちら
+  if (_isObj(mine) && _isObj(theirs)) {
+    const b = _isObj(base) ? base : {}, out = {};
+    new Set(Object.keys(mine).concat(Object.keys(theirs))).forEach(k => {
+      if (!(k in mine) && (k in b)) { if (!_same(theirs[k], b[k])) out[k] = theirs[k]; return; }   // こちらで 消した
+      const v = _merge3(b[k], mine[k], theirs[k]);
+      if (v !== undefined) out[k] = v;
+    });
+    return out;
+  }
+  return mine;                                         // 同じ ところを 両方で 変えた → いま 操作している こちら
+}
+function syncFromOtherTab() {
+  if (!_saveLoaded) return false;
+  if (_storedTs() > _saveTs) { loadState(); return true; }
+  return false;
+}
+try {
+  window.addEventListener('storage', e => { if (e.key === SAVE_KEY + '_ts') syncFromOtherTab(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncFromOtherTab(); });
+  window.addEventListener('focus', syncFromOtherTab);
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+} catch (e) {}
 function saveState() {
+  if (!_saveLoaded) return;
   try {
     const data = {
       cleared: State.cleared,
@@ -299,7 +334,20 @@ function saveState() {
       voiceOn: State.voiceOn,
       v2: State.v2 || {},  // v2 P3: 별점·복습 기록
     };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    let out = data, json = JSON.stringify(data), merged = false;
+    if (_storedTs() > _saveTs && _saveSnap) {
+      try {
+        const theirs = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+        if (theirs) { out = _merge3(JSON.parse(_saveSnap), JSON.parse(json), theirs); json = JSON.stringify(out); merged = true; }
+      } catch (e2) {}
+    }
+    localStorage.setItem(SAVE_KEY, json);
+    // _ts は 時計ではなく 保存の 通し番号 (端末の 時計が ずれても 新旧を まちがえない)
+    _saveTs = Math.max(_storedTs(), _saveTs) + 1; _saveSnap = json;
+    try { localStorage.setItem(SAVE_KEY + '_ts', String(_saveTs)); } catch (e3) {}
+    const now = Date.now();
+    if (Math.abs(now - _bakAt) > 600000) { _bakAt = now; try { localStorage.setItem(SAVE_KEY + '_bak', json); } catch (e4) {} }
+    if (merged) { _saveLoaded = false; loadState(); }   // 合体した 記録を 画面にも 反映
   } catch(e) {
     console.log('Save unavailable:', e.message);
   }
@@ -307,9 +355,14 @@ function saveState() {
 
 function loadState() {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return;
-    const data = JSON.parse(raw);
+    let raw = localStorage.getItem(SAVE_KEY), data = null;
+    try { data = raw ? JSON.parse(raw) : null; } catch (e) { data = null; }
+    if (!data || typeof data !== 'object') {      // 本体が ない/壊れた → 予備から
+      const bak = localStorage.getItem(SAVE_KEY + '_bak');
+      if (bak) { try { data = JSON.parse(bak); raw = bak; console.log('Save restored from backup'); } catch (e) { data = null; } }
+    }
+    _saveLoaded = true; _saveTs = _storedTs(); _saveSnap = raw || null;
+    if (!data) return;
     if (data.v2 && typeof data.v2 === 'object') State.v2 = data.v2;  // v2 P3
     if (Array.isArray(data.cleared)) {
       data.cleared.slice(0, State.cleared.length).forEach((v, i) => {
@@ -463,7 +516,8 @@ function loadState() {
 }
 
 function resetSave() {
-  try { localStorage.removeItem(SAVE_KEY); } catch(e) {}
+  try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY + '_bak'); localStorage.removeItem(SAVE_KEY + '_ts'); } catch(e) {}
+  _saveSnap = null; _saveTs = 0;
   State.cleared = new Array(STORY.length).fill(false);
   State.gateCleared = new Array(STORY.length).fill(false);
   State.engCleared = new Array(ENG_CHAPTERS.length).fill(false);
