@@ -5,7 +5,7 @@
  */
 (function () {
   // 画面内の 戻る ボタン: 内側の 戻る (単元 → 一覧 など) を 優先、なければ ページの「← 事務所」
-  const INNER = ['#mwBack', '.ek-back', '#wqQuit', '#wqMenu', '#imBackT', '#imBack', '#msBack', '.ms-back', '#wcBackCity', '#wcBack', '#wxBack', '#lbBackLab', '#lbBack', '#vlearnBack', '#fqBackToCats', '.game-back-link', '[data-back]'];
+  const INNER = ['#mwBack', '#cbtQuit', '.ek-back', '#wqQuit', '#wqMenu', '#imBackT', '#imBack', '#msBack', '.ms-back', '#wcBackCity', '#wcBack', '#wxBack', '#lbBackLab', '#lbBack', '#vlearnBack', '#fqBackToCats', '.game-back-link', '[data-back]'];
   const vis = el => !!el && el.offsetParent !== null && !el.disabled;
   function findBack() {
     const modal = document.getElementById('modalBg');

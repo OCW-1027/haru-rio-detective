@@ -149,9 +149,17 @@ const Eiken = (function () {
   let level = 'g2';
   let view = 'home';
   function area() { return document.getElementById('eikenArea'); }
-  function header(title, sub) {
-    return '<div class="ek-head"><button class="ek-back" data-go="home">← 道場</button><div><div class="ek-title">' + title + '</div>' + (sub ? '<div class="ek-sub">' + sub + '</div>' : '') + '</div></div>';
+  // ← ボタンは 1つ 前の 画面へ (問題 → その コーナーの 一覧 → 道場)。一覧に もどる ときは 見ていた 位置 (スクロール) も もどす
+  const BACK_NAME = { home: '道場', p1: '大問1', k1: '1級', listen: 'リスニング', read: '長文', write: '作文', mock: '模試', cbt: 'CBT' };
+  function header(title, sub, back) {
+    back = back || 'home';
+    return '<div class="ek-head"><button class="ek-back" data-go="' + back + '">← ' + (BACK_NAME[back] || '道場') + '</button><div><div class="ek-title">' + title + '</div>' + (sub ? '<div class="ek-sub">' + sub + '</div>' : '') + '</div></div>';
   }
+  const LISTV = { home: 1, wlist: 1, p1: 1, k1: 1, listen: 1, read: 1, write: 1, mock: 1, cbt: 1, interview: 1 };
+  const SCR = {}; let curKey = 'home';
+  function ekPage() { return document.getElementById('pageEiken'); }
+  function keepScroll() { const p = ekPage(); if (p && LISTV[curKey]) SCR[curKey] = p.scrollTop; }
+  function enterSub(name) { keepScroll(); curKey = name; }   // 一覧から 問題画面へ 入る とき
   let inMock = false;   // 模擬試験の 途中 (筆記・リスニング)
   function bindGo(root) {
     root.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
@@ -159,7 +167,15 @@ const Eiken = (function () {
       sfx('click'); stopSpeak(); go(b.dataset.go);
     });
   }
-  function go(v) { examMode = false; inMock = false; cbtStop(); if (v === 'k1') { k1 = true; v = 'p1'; } else if (v !== 'p1') k1 = false; view = v; ({ home: home, vocab: vocab, quiz: quiz, wlist: wlist, p1: part1, listen: listen, write: writeList, read: readList, mock: mockIntro, cbt: cbtIntro, interview: interview }[v] || home)(); const p = document.getElementById('pageEiken'); if (p) p.scrollTop = 0; }
+  function go(v) {
+    keepScroll();
+    const key = v;
+    examMode = false; inMock = false; cbtStop(); if (v === 'k1') { k1 = true; v = 'p1'; } else if (v !== 'p1') k1 = false; view = v;
+    ({ home: home, vocab: vocab, quiz: quiz, wlist: wlist, p1: part1, listen: listen, write: writeList, read: readList, mock: mockIntro, cbt: cbtIntro, interview: interview }[v] || home)();
+    curKey = key;
+    const p = ekPage(), y = LISTV[key] ? (SCR[key] || 0) : 0;
+    if (p) { p.scrollTop = y; requestAnimationFrame(() => { p.scrollTop = y; }); }
+  }
 
   // ---------- 홈 ----------
   let pos = 'all';
@@ -348,7 +364,7 @@ const Eiken = (function () {
     area().querySelectorAll('[data-tag]').forEach(b => b.onclick = () => { sfx('click'); p1opt.tag = b.dataset.tag; part1(); });
     const pool = () => set.map((q, i) => i).filter(i => p1opt.tag === 'all' || set[i].tag === p1opt.tag);
     const score = i => { const r = rec[i]; return r ? (r[1] > 0 ? 6 + r[1] * 2 - r[0] : -1 - r[0]) : 2; };   // まちがえた 問題 > まだの 問題 > 正解した 問題
-    const start = list => { sfx('click'); pq = { list: list, i: 0, ok: 0 }; part1Q(); };
+    const start = list => { sfx('click'); enterSub('p1Q'); pq = { list: list, i: 0, ok: 0 }; part1Q(); const pg = ekPage(); if (pg) pg.scrollTop = 0; };
     document.getElementById('p1Go10').onclick = () => start(shuffle(shuffle(pool()).sort((a, b) => score(b) - score(a)).slice(0, 10)));
     document.getElementById('p1GoWrong').onclick = () => start(shuffle(pool().filter(i => rec[i] && rec[i][1] > 0 && rec[i][1] >= rec[i][0])).slice(0, 10));
     document.getElementById('p1GoExam').onclick = () => {
@@ -362,12 +378,12 @@ const Eiken = (function () {
   function part1Q() {
     const root = area();
     if (pq.i >= pq.list.length) {
-      root.innerHTML = header(k1 ? '🎓 1級 チャレンジ' : '大問1 語句空所補充', '結果') + '<div class="ek-box ek-center"><div class="ek-big">' + (pq.ok >= 8 ? '🏆' : '💪') + '</div><p>' + pq.list.length + '問中 <b>' + pq.ok + '</b>問 正解</p><p class="ek-small">本番の 大問1は ' + (k1 ? '22' : level === 'p1' ? '18' : '17') + '問。8割 取れれば 合格ペース!</p><button class="ek-primary" data-go="p1">大問1 メニューへ</button><button class="ek-secondary" data-go="home">道場に もどる</button></div>';
+      root.innerHTML = header(k1 ? '🎓 1級 チャレンジ' : '大問1 語句空所補充', '結果', k1 ? 'k1' : 'p1') + '<div class="ek-box ek-center"><div class="ek-big">' + (pq.ok >= 8 ? '🏆' : '💪') + '</div><p>' + pq.list.length + '問中 <b>' + pq.ok + '</b>問 正解</p><p class="ek-small">本番の 大問1は ' + (k1 ? '22' : level === 'p1' ? '18' : '17') + '問。8割 取れれば 合格ペース!</p><button class="ek-primary" data-go="p1">大問1 メニューへ</button><button class="ek-secondary" data-go="home">道場に もどる</button></div>';
       return bindGo(root);
     }
     const qi = pq.list[pq.i], q = P1SET()[qi];
     const order = shuffle([0, 1, 2, 3]);
-    let h = header(k1 ? '🎓 1級 チャレンジ' : '大問1 語句空所補充', (pq.i + 1) + ' / ' + pq.list.length + ' ・ ' + q.tag);
+    let h = header(k1 ? '🎓 1級 チャレンジ' : '大問1 語句空所補充', (pq.i + 1) + ' / ' + pq.list.length + ' ・ ' + q.tag, k1 ? 'k1' : 'p1');
     h += '<div class="ek-box ek-q">' + esc(q.q).replace('( )', '<span class="ek-blank">(　　)</span>') + '</div><div class="ek-opts two">';
     order.forEach((o, k) => { h += '<button class="ek-opt" data-o="' + o + '">' + (k + 1) + '. ' + esc(q.options[o]) + '</button>'; });
     h += '</div><div id="ekFb"></div>';
@@ -398,7 +414,7 @@ const Eiken = (function () {
   // パート 選択 → 10題。part: 0 = ミックス
   function listen(part) {
     if (part === undefined) return listenMenu();
-    lpart = part;
+    enterSub('listenQ'); lpart = part;
     const rec = REC('listen'), all = SET('listen');
     const score = i => { const r = rec[i] || rec[i + '.0']; return r ? (r[1] > 0 ? 6 + r[1] * 2 - r[0] : -1 - r[0]) : 2; };
     const pick = shuffle(all.map((x, i) => i).filter(i => !part || all[i].part === part)).sort((a, b) => score(b) - score(a)).slice(0, 10);
@@ -457,12 +473,12 @@ const Eiken = (function () {
   function listenQ() {
     const root = area(); pl = null;
     if (lq.i >= lq.list.length) {
-      root.innerHTML = header('リスニング', '結果') + '<div class="ek-box ek-center"><div class="ek-big">🎧</div><p>' + lq.total + '問中 <b>' + lq.ok + '</b>問 正解</p><button class="ek-primary" id="ekLAgain">次の 10題' + (lq.part ? ' (Part ' + lq.part + ')' : '') + '</button><button class="ek-secondary" data-go="listen">パートを えらぶ</button><button class="ek-secondary" data-go="home">道場に もどる</button></div>';
+      root.innerHTML = header('リスニング', '結果', 'listen') + '<div class="ek-box ek-center"><div class="ek-big">🎧</div><p>' + lq.total + '問中 <b>' + lq.ok + '</b>問 正解</p><button class="ek-primary" id="ekLAgain">次の 10題' + (lq.part ? ' (Part ' + lq.part + ')' : '') + '</button><button class="ek-secondary" data-go="listen">パートを えらぶ</button><button class="ek-secondary" data-go="home">道場に もどる</button></div>';
       bindGo(root); document.getElementById('ekLAgain').onclick = () => { sfx('click'); listen(lq.part); }; return;
     }
     const li = lq.list[lq.i], it = normListen(SET('listen')[li]);
     const partName = it.part === 1 ? ' 会話' : it.part === 3 ? ' Real-Life' : ' 説明文';
-    let h = header('リスニング', (lq.i + 1) + ' / ' + lq.list.length + ' ・ Part ' + it.part + partName + (it.qs.length > 1 ? ' (' + it.qs.length + '問)' : ''));
+    let h = header('リスニング', (lq.i + 1) + ' / ' + lq.list.length + ' ・ Part ' + it.part + partName + (it.qs.length > 1 ? ' (' + it.qs.length + '問)' : ''), 'listen');
     if (it.situation) h += '<div class="ek-box ek-situation"><div class="ek-script-h">📄 Situation (問題用紙に 印刷されている 文)</div><p>' + esc(it.situation) + '</p><div class="ek-sit-q">' + esc(it.qs[0].q) + '</div></div>';
     h += '<div class="ek-box ek-center"><div class="ek-listen-ico" id="ekWave">🎧</div><p class="ek-small" id="ekStatus">' + (it.situation ? 'Situation と 質問を 読んだら ▶ (本番は 10秒)' : '▶ を 押して 英語を 聞こう (本番は 1回 だけ!)') + '</p>';
     h += '<button class="ek-primary" id="ekPlay">▶ 再生</button>';
@@ -552,11 +568,11 @@ const Eiken = (function () {
     h += '</div>';
     area().innerHTML = h; bindGo(area());
     area().querySelectorAll('[data-rf]').forEach(b => b.onclick = () => { sfx('click'); rf = b.dataset.rf; readList(); });
-    area().querySelectorAll('[data-r]').forEach(b => b.onclick = () => { sfx('click'); readTask(+b.dataset.r); });
+    area().querySelectorAll('[data-r]').forEach(b => b.onclick = () => { sfx('click'); enterSub('readTask'); readTask(+b.dataset.r); const pg = ekPage(); if (pg) pg.scrollTop = 0; });
   }
   function readTask(ri) {
     const r = SET('read')[ri];
-    let h = header(esc(r.title), r.type === 'cloze' ? '大問2: 文中の ( ) に 入る ものを 選ぼう' : '大問3: 内容に 合う ものを 選ぼう');
+    let h = header(esc(r.title), r.type === 'cloze' ? '大問2: 文中の ( ) に 入る ものを 選ぼう' : '大問3: 内容に 合う ものを 選ぼう', 'read');
     h += '<div class="ek-box ek-read">';
     r.paragraphs.forEach(p => { h += '<p class="ek-passage">' + esc(p).replace(/\((\d)\)/g, '<span class="ek-blank">( $1 )</span>') + '</p>'; });
     h += '</div>';
@@ -672,8 +688,8 @@ const Eiken = (function () {
     h += '<button class="ek-secondary" id="mkRand">🎲 ランダム模試 (ミニ長文も まぜて 出題)</button>';
     h += '<p class="ek-small">※ 問題は すべて この道場の オリジナル問題です。</p>';
     area().innerHTML = h; bindGo(area());
-    area().querySelectorAll('[data-mk]').forEach(b => b.onclick = () => { sfx('click'); mk = buildFixed(+b.dataset.mk); mockRead(); });
-    document.getElementById('mkRand').onclick = () => { sfx('click'); mk = buildMock(); mockRead(); };
+    area().querySelectorAll('[data-mk]').forEach(b => b.onclick = () => { sfx('click'); enterSub('mockRun'); mk = buildFixed(+b.dataset.mk); mockRead(); });
+    document.getElementById('mkRand').onclick = () => { sfx('click'); enterSub('mockRun'); mk = buildMock(); mockRead(); };
   }
   function mins() { return Math.floor((Date.now() - mk.t0) / 60000); }
   function optBtns(name, opts, order, sel) {
@@ -685,7 +701,7 @@ const Eiken = (function () {
     inMock = true;
     const set = P1SET();
     let n = 0;
-    let h = header('⏱ 模擬試験 ・ 筆記' + (mk.no ? ' 第' + mk.no + '回' : ''), '経過 ' + mins() + '分 / 目安 ' + MOCK[mk.level].min + '分');
+    let h = header('⏱ 模擬試験 ・ 筆記' + (mk.no ? ' 第' + mk.no + '回' : ''), '経過 ' + mins() + '分 / 目安 ' + MOCK[mk.level].min + '分', 'mock');
     h += '<div class="ek-mock-sec">大問1 次の (　) に 入れるのに 最も 適切な ものを 選びなさい。</div>';
     mk.p1.forEach((it, k) => {
       const q = set[it.i]; n++;
@@ -741,7 +757,7 @@ const Eiken = (function () {
     if (mk.li >= mk.lis.length) return mockResult();
     const idx = mk.lis[mk.li], it = normListen(SET('listen')[idx]);
     const partName = it.part === 1 ? '会話' : it.part === 3 ? 'Real-Life' : '説明文';
-    let h = header('⏱ 模擬試験 ・ リスニング', 'No. ' + (mk.li + 1) + ' / ' + mk.lis.length + ' ・ Part ' + it.part + ' ' + partName);
+    let h = header('⏱ 模擬試験 ・ リスニング', 'No. ' + (mk.li + 1) + ' / ' + mk.lis.length + ' ・ Part ' + it.part + ' ' + partName, 'mock');
     if (it.situation) h += '<div class="ek-box ek-situation"><div class="ek-script-h">📄 Situation</div><p>' + esc(it.situation) + '</p><div class="ek-sit-q">' + esc(it.qs[0].q) + '</div></div>';
     mk.lo = mk.lo || {};
     it.qs.forEach((q, qi) => {
@@ -793,7 +809,7 @@ const Eiken = (function () {
     const e = data(); e.mock = e.mock || []; e.mock.push({ lv: mk.level, n: mk.no || 0, d: today(), r: [rr, rTotal], l: [lc, lTotal], s: ps }); save();
     if (typeof Study !== 'undefined') { for (let i = 0; i < rTotal; i++) Study.log('eiken', i < rr, 'mockR'); for (let i = 0; i < lTotal; i++) Study.log('eiken', i < lc, 'mockL'); }
     const judge = p => p >= 75 ? '🟢 合格圏' : p >= 60 ? '🟡 あと少し' : '🔴 要復習';
-    let h = header('⏱ 模擬試験 ・ 結果', (mk.level === 'p1' ? '準1級' : '2級') + (mk.no ? ' 第' + mk.no + '回' : ' ランダム') + ' ・ 筆記 ' + (mk.rmin || 0) + '分');
+    let h = header('⏱ 模擬試験 ・ 結果', (mk.level === 'p1' ? '準1級' : '2級') + (mk.no ? ' 第' + mk.no + '回' : ' ランダム') + ' ・ 筆記 ' + (mk.rmin || 0) + '分', mk.wasCbt ? 'cbt' : 'mock');
     h += '<div class="ek-box"><div class="ek-mres"><div><b>' + rr + '</b> / ' + rTotal + '<span>リーディング ' + pr + '% ' + judge(pr) + '</span></div><div><b>' + lc + '</b> / ' + lTotal + '<span>リスニング ' + pl + '% ' + judge(pl) + '</span></div></div>';
     h += '<p class="ek-small">※ 英検の 合否は CSE スコア (技能ごとの 換算) で 決まります。正答率 7〜8割が 一次合格の おおよその 目安です。作文は 下の モデル解答と 比べて 自己採点しよう。</p></div>';
     h += partBox(ps, 'この回の パート別');
@@ -834,8 +850,8 @@ const Eiken = (function () {
     for (let k = 0; k < P.n; k++) h += '<button class="ek-card real" data-cbt="' + k + '"><span class="ek-card-icon">💻</span><span class="ek-card-name">第' + (k + 1) + '回</span><span class="ek-card-sub">模擬試験と 同じ 問題を CBT 画面で</span></button>';
     h += '</div><button class="ek-secondary" id="cbtRand">🎲 ランダム問題で リハーサル</button>';
     area().innerHTML = h; bindGo(area());
-    area().querySelectorAll('[data-cbt]').forEach(b => b.onclick = () => { sfx('click'); mk = buildFixed(+b.dataset.cbt); cbtBegin(); });
-    document.getElementById('cbtRand').onclick = () => { sfx('click'); mk = buildMock(); cbtBegin(); };
+    area().querySelectorAll('[data-cbt]').forEach(b => b.onclick = () => { sfx('click'); enterSub('cbtRun'); mk = buildFixed(+b.dataset.cbt); cbtBegin(); });
+    document.getElementById('cbtRand').onclick = () => { sfx('click'); enterSub('cbtRun'); mk = buildMock(); cbtBegin(); };
   }
   function cbtBar(sec, mid, right) {
     return '<div class="ek-cbt-bar"><button class="ek-cbt-quit" id="cbtQuit">✕ 中断</button><div class="ek-cbt-sec">' + sec + '</div><div class="ek-cbt-mid">' + (mid || '') + '</div><div class="ek-cbt-time" id="cbtTime">' + (right || '') + '</div></div>';
@@ -990,11 +1006,11 @@ const Eiken = (function () {
     });
     h += '</div>';
     area().innerHTML = h; bindGo(area());
-    area().querySelectorAll('[data-w]').forEach(b => b.onclick = () => { sfx('click'); writeTask(+b.dataset.w); });
+    area().querySelectorAll('[data-w]').forEach(b => b.onclick = () => { sfx('click'); enterSub('writeTask'); writeTask(+b.dataset.w); });
   }
   function writeTask(i) {
     const w = SET('write')[i], e = data();
-    let h = header(esc(w.title), w.type === 'summary' ? '要約問題' : '意見論述');
+    let h = header(esc(w.title), w.type === 'summary' ? '要約問題' : '意見論述', 'write');
     h += '<div class="ek-box">';
     if (w.type === 'summary') w.passage.forEach(p => { h += '<p class="ek-passage">' + esc(p) + '</p>'; });
     else {
