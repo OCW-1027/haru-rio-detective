@@ -14,6 +14,7 @@ const Badges = (function () {
   function ladStarsG(L, gs) { const lad = (v2().mw || {}).lad || {}; return safe(() => L.U.filter(u => gs.indexOf(u.g) >= 0 && (lad[u.id] || {}).best >= 8).length); }
   function diagBest(lv) { return safe(() => Math.max(0, ...((v2().mw || {}).diag || []).filter(d => d.lv === lv).map(d => d.ok))); }
   function imStars() { const t = (v2().indian || {}).t || {}; return Object.keys(t).reduce((a, k) => a + (t[k].stars || 0), 0); }
+  function jkMas(c) { const r = (((v2().juken || {}).c || {})[c] || {}).rec || {}; return Object.keys(r).filter(k => r[k][0] >= 3).length; }
   function streak() {   // 연속 학습일 (오늘 또는 어제부터 거꾸로)
     const L = v2().log || {}; let s = 0; const d = new Date(); if (!dayHas(L, d)) d.setDate(d.getDate() - 1);
     while (dayHas(L, d)) { s++; d.setDate(d.getDate() - 1); } return s;
@@ -46,14 +47,21 @@ const Badges = (function () {
     ['s2court', '⚖', '名裁判官', 'こども裁判所の 5事件を すべて 解決', () => n((v2().court || {}).cleared), 5, '探偵'],
     ['boss2', '🤝', 'シロの 友だち', 'シーズン2の 最終決戦で ブランクと なかなおり', () => (((v2().story || {}).s2 || {}).boss || {}).won ? 1 : 0, 1, '探偵'],
     ['s3one', '🌍', 'First Case in English', 'Season 3 で 英語の 事件を 1つ 解決', () => n((v2().s3 || {}).done), 1, '英語'],
-    ['s3six', '🕰', 'World Detective', 'Season 3 の 6都市の 事件を すべて 解決', () => n((v2().s3 || {}).done), 6, '英語'],
+    ['s3six', '🕰', 'World Detective', 'Season 3 の 事件を 6つ 解決', () => n((v2().s3 || {}).done), 6, '英語'],
     ['s3echo', '🌀', 'Good Listener', 'Season 3 の 最終決戦で エコーと 友だちに なる', () => ((v2().s3 || {}).fin || {}).won ? 1 : 0, 1, '英語'],
+    ['s3all', '🧭', 'Twelve Cities', 'Season 3 の 12事件を すべて 解決', () => n((v2().s3 || {}).done), 12, '英語'],
+    ['s3tally', '⚙️', 'Error Hunter', 'Season 3 Part 2 の 最終決戦に 勝つ', () => ((v2().s3 || {}).fin2 || {}).won ? 1 : 0, 1, '英語'],
+    ['s3cz', '📝', 'Expert Vocabulary', 'Season 3 の 準1級 語い問題を 50問 おぼえる', () => Object.values((v2().s3 || {}).cz || {}).filter(r => r[0] > 0).length, 50, '英語'],
     ['mini6', '🎮', 'ミニゲーム 全制覇', '学習ミニゲーム 6種 すべてで 目標点を こえる', () => safe(() => MiniLearn.GAMES.filter(g => ((State.gameStats || {})['ml_' + g.id] || {}).best >= g.target).length), 6, '学習'],
     ['ek100', '🔤', '単語 100', '英検 単語を 100語 覚える (2級・準1級 合計)', () => vocab('g2') + vocab('p1'), 100, '英語'],
     ['ek500', '📖', '単語 500', '英検 単語を 500語 覚える', () => vocab('g2') + vocab('p1'), 500, '英語'],
     ['ek1000', '🎓', '単語 1000', '英検 単語を 1000語 覚える', () => vocab('g2') + vocab('p1'), 1000, '英語'],
     ['mock75', '📝', '合格圏', '英検 模擬試験で リーディング 75% 以上', () => safe(() => Math.max(0, ...((v2().eiken || {}).mock || []).map(m => Math.round(m.r[0] * 100 / m.r[1])))), 75, '英語'],
     ['int', '🎤', '面接 デビュー', '英検 二次面接を 1回 受ける', () => n((v2().eiken || {}).interview), 1, '英語'],
+    ['jkms', '🧮', '算数の 型 50', '中学受験 算数で 50の 型を 覚える (3回 正解)', () => jkMas('ms'), 50, '算数・数学'],
+    ['jkso', '🏛', '社会 100問', '中学受験 社会で 100問 覚える (3回 正解)', () => jkMas('so'), 100, '理科・社会'],
+    ['jkkc', '👀', 'うっかり ゼロ', 'うっかり チェックで 20問 つづけて 正解', () => (((v2().juken || {}).c || {}).kk || {}).kc || 0, 20, '学習'],
+    ['jkwhy', '📒', 'まちがいを 宝に', 'まちがいノートに 理由を 30件 のこす', () => ((v2().juken || {}).why || []).length, 30, '学習'],
     ['im10', '🇮🇳', 'インド式 入門', 'インド式の ★を 10個 集める', imStars, 10, '算数・数学'],
     ['im40', '🧮', 'インド式 達人', 'インド式の ★を 40個 集める', imStars, 40, '算数・数学'],
     ['imExam', '🏅', '検定 合格', 'インド式の 検定に 2つ 合格', () => n((v2().indian || {}).badge), 2, '算数・数学'],

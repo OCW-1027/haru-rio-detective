@@ -18,7 +18,7 @@ const Juken = (function () {
     const d = State.v2.juken || (State.v2.juken = {});
     d.agri = d.agri || {}; d.agri.seen = d.agri.seen || {}; d.agri.quiz = d.agri.quiz || {}; d.agri.map = d.agri.map || {}; d.agri.rec = d.agri.rec || {};
     d.r4 = d.r4 || {}; d.r4.rec = d.r4.rec || {}; d.r4.gen = d.r4.gen || {}; d.r4.chal = d.r4.chal || 0;
-    if (!d.lv) d.lv = 'all'; if (!d.n) d.n = 10; if (!d.r4.g) d.r4.g = 4; if (!d.r4.gmax) d.r4.gmax = 4;
+    d.c = d.c || {}; d.why = d.why || []; d.day = d.day || {}; if (!d.lv) d.lv = 'all'; if (!d.n) d.n = 10; if (!d.r4.g) d.r4.g = 4; if (!d.r4.gmax) d.r4.gmax = 4;
     return d;
   }
   function save() { try { saveState(); } catch (e) {} }
@@ -28,14 +28,15 @@ const Juken = (function () {
 
   // ───── 画面の 切りかえ (← は 1つ 前へ、一覧に もどったら 見ていた 位置へ) ─────
   const SCR = {}; let cur = 'home';
+  const EXTRA = {};   // juken-plus.js が 足す 画面
   const LIST = { home: 1, 'subj:jp': 1, 'subj:math': 1, 'subj:soc': 1, 'subj:sci': 1, agri: 1, r4: 1 };
   function go(v) {
-    stopTalk(); stopTimer();
+    stopTalk(); stopTimer(); stopPad();
     const p = page(); if (p && LIST[cur]) SCR[cur] = p.scrollTop;
     cur = v;
     const [k, a] = v.split(':');
     const R = { home: home, subj: subj, agri: agriHome, ach: agriCh, amap: agriMap, atest: agriTest, r4: r4Home, ru: r4Unit, rq: r4UnitQuiz, rg: r4Gen, rday: r4Daily, rchal: r4Chal, rtips: r4Tips, rweak: r4Weak, mix: mixReview, agraph: agriGraph, aweak: agriWeak };
-    (R[k] || home)(a);
+    (R[k] || EXTRA[k] || home)(a);
     if (p) { const y = LIST[v] ? (SCR[v] || 0) : 0; p.scrollTop = y; requestAnimationFrame(() => { p.scrollTop = y; }); }
   }
   function head(title, sub, back) {
@@ -108,7 +109,7 @@ const Juken = (function () {
       h += '<button class="jk-subj" style="--c:' + s.col + '" data-go="subj:' + k + '"><span class="jk-si">' + s.icon + '</span><b>' + s.name + '</b><small>' + (s.mine.length ? '🆕 ' + s.mine.map(m => m[2]).join('・') : (s.ext.length + 'の コーナー')) + '</small></button>';
     });
     const due = mixList().length;
-    h += '</div><button class="jk-big" style="--c:#7a4a9a" data-go="mix"><span class="jk-bi">🔁</span><span><b>きょうの 復習 (理科 + 社会)</b><small>' + (due ? due + '問が 待って いるよ。まちがえた 問題から 出ます' : '解いた 問題が 1日・3日・7日・14日後に もどって きます') + '</small></span></button>' + nSeg();
+    h += '</div><button class="jk-big" style="--c:#7a4a9a" data-go="mix"><span class="jk-bi">🔁</span><span><b>きょうの 復習 (4教科 まぜて)</b><small>' + (due ? due + '問が 待って いるよ。まちがえた 問題から 出ます' : '解いた 問題が 1日・3日・7日・14日後に もどって きます') + '</small></span></button>' + (EXTRA.why ? '<button class="jk-big" style="--c:#c0504a" data-go="why"><span class="jk-bi">📒</span><span><b>まちがいノート</b><small>' + (D().why.length ? D().why.length + '件 · 計算ミス・読みまちがい・分からない を 分けて 見る' : 'まちがえた ときに 理由を おすと、ここに たまります') + '</small></span></button>' : '') + nSeg();
     show(h, bindN);
   }
   function subj(k) {
@@ -253,26 +254,64 @@ const Juken = (function () {
     let h = head(cfg.title, (Z.i + 1) + ' / ' + cfg.items.length + (cfg.sec ? ' ・ ⏱ <b id="jkT">' + cfg.sec + '</b>秒' : ''), cfg.back);
     h += '<div class="jk-prog"><i style="width:' + (Z.i / cfg.items.length * 100) + '%"></i></div>';
     h += '<div class="jk-card jk-q" data-text="' + esc(it.q) + '">' + (it.tag ? '<div class="jk-tag">' + it.tag + '</div>' : '') + '<div class="jk-qt">' + esc(it.q).replace(/\n/g, '<br>') + '</div>' + sayBtn + (it.svg || '') + '</div><div class="jk-opts">';
-    order.forEach(k => { h += '<button class="jk-opt" data-k="' + k + '">' + esc(it.opts[k]) + '</button>'; });
+    const key = it.num != null && !cfg.sec && D().inp !== 'sel';
+    if (key) h += padHtml(it.unit); else order.forEach(k => { h += '<button class="jk-opt" data-k="' + k + '">' + esc(it.opts[k]) + '</button>'; });
     h += '</div><div id="jkFb"></div>';
     show(h, r => {
-      let done = false;
-      const answer = k => {
-        if (done) return; done = true; stopTimer(); stopTalk();
+      let done = false; const t0 = Date.now();
+      const answer = (k, typed) => {
+        if (done) return; done = true; stopTimer(); stopTalk(); stopPad();
         const ok = k === 0;
         r.querySelectorAll('.jk-opt').forEach(b => { b.disabled = true; if (+b.dataset.k === 0) b.classList.add('ok'); else if (+b.dataset.k === k) b.classList.add('ng'); });
+        r.querySelectorAll('.jk-pad button').forEach(b => { b.disabled = true; });
         snd(ok ? 'correct' : 'wrong');
         if (ok) Z.ok++; else Z.wrong.push(it);
-        if (it.onAns) it.onAns(ok); save();
-        const steps = it.steps ? '<ol class="jk-stepl">' + it.steps.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol>' : '';
-        $('jkFb').innerHTML = '<div class="jk-fb ' + (ok ? 'ok' : 'ng') + '"><b>' + (ok ? '⭕ 正解!' : k < 0 ? '⏱ 時間切れ… 正解は 「' + esc(it.opts[0]) + '」' : '❌ 正解は 「' + esc(it.opts[0]) + '」') + '</b>' + (it.exp ? '<p>💡 ' + esc(it.exp) + '</p>' : '') + steps + '</div><button class="jk-primary" id="jkNext">' + (Z.i + 1 < cfg.items.length ? '次へ →' : '結果を 見る') + '</button>';
+        if (it.onAns) it.onAns(ok); tally(it, ok);
+        // まちがいの 理由が 分かる 答え → 教える。同じ 型を 数字を かえて もう一度 (1回だけ)
+        const val = typed != null ? typed : k > 0 ? parseFloat(it.opts[k]) : null, dg = !ok && it.diag && val != null ? it.diag.find(w => Math.abs(w[0] - val) < 1e-6) : null;
+        let more = '';
+        if (!ok && it.re && !it.isRe) { const n = it.re(); n.isRe = 1; n.tag = '🔂 数字を かえて もう一度 · ' + (n.tag || ''); cfg.items.splice(Math.min(Z.i + 3, cfg.items.length), 0, n); more = '<p class="jk-re">🔂 同じ 型の 問題が、数字を かえて もう一度 出ます。</p>'; }
+        save();
+        const steps = it.steps ? '<ol class="jk-stepl">' + it.steps.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol>' : '', an = esc(it.opts[0]);
+        $('jkFb').innerHTML = '<div class="jk-fb ' + (ok ? 'ok' : 'ng') + '"><b>' + (ok ? '⭕ 正解!' : k < 0 && typed == null ? '⏱ 時間切れ… 正解は 「' + an + '」' : '❌ 正解は 「' + an + '」') + '</b>' + (dg ? '<p class="jk-dg">🔍 ' + esc(dg[1]) + '</p>' : '') + (it.exp ? '<p>💡 ' + esc(it.exp) + '</p>' : '') + steps + more + '</div>' + (ok ? '' : whyHtml()) + '<button class="jk-primary" id="jkNext">' + (Z.i + 1 < cfg.items.length ? '次へ →' : '結果を 見る') + '</button>';
+        if (!ok) bindWhy($('jkFb'), it, Date.now() - t0);
         $('jkNext').onclick = () => { snd('click'); Z.i++; qStep(); };
         $('jkFb').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       };
       r.querySelectorAll('.jk-opt').forEach(b => b.onclick = () => answer(+b.dataset.k));
+      if (key) bindPad(r, v => answer(Math.abs(v - it.num) < 1e-6 ? 0 : -1, v));
       if (cfg.sec) { let s = cfg.sec; timer = setInterval(() => { s--; const t = $('jkT'); if (t) t.textContent = s; if (s <= 0) answer(-1); }, 1000); }
     });
   }
+  // ───── 数字を 打って 答える (本番と 同じ) ─────
+  let padKey = null;
+  function stopPad() { if (padKey) { document.removeEventListener('keydown', padKey); padKey = null; } }
+  function padHtml(u) { return '<div class="jk-pad"><div class="jk-pin"><b id="jkIn"></b><span>' + esc(u || '') + '</span></div>' + ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', '⌫'].map(c => '<button data-p="' + c + '">' + c + '</button>').join('') + '<button class="go" data-p="ok">決定</button></div>'; }
+  function bindPad(r, done) {
+    stopPad(); let v = ''; const out = $('jkIn');
+    const put = c => {
+      if (c === 'ok') { if (v === '' || v === '.') return; return done(parseFloat(v)); }
+      if (c === '⌫') v = v.slice(0, -1); else if (c === '.') { if (v.indexOf('.') < 0) v = (v || '0') + '.'; } else if (v.replace('.', '').length < 9) v = v === '0' ? c : v + c;
+      out.textContent = v;
+    };
+    r.querySelectorAll('[data-p]').forEach(b => b.onclick = () => put(b.dataset.p));
+    padKey = e => { if (!page().classList.contains('active') || !$('jkIn')) return stopPad(); const k = e.key; if (/^[0-9.]$/.test(k)) put(k); else if (k === 'Backspace') put('⌫'); else if (k === 'Enter') put('ok'); else return; e.preventDefault(); };
+    document.addEventListener('keydown', padKey);
+  }
+  // ───── まちがいの 理由 ─────
+  const WHY = [['calc', '✏️', '計算・書きまちがい'], ['read', '👀', '問題を 読みまちがえた'], ['unk', '❓', '考え方が 分からない']];
+  const catOf = it => it.cat || (it.tag && /農|グラフ/.test(it.tag) ? 'soc' : 'sci');
+  function whyHtml() { return '<div class="jk-why"><p>どうして まちがえた? (おすと まちがいノートに 入る)</p>' + WHY.map(w => '<button data-w="' + w[0] + '">' + w[1] + ' ' + w[2] + '</button>').join('') + '</div>'; }
+  function bindWhy(root, it) {
+    root.querySelectorAll('[data-w]').forEach(b => b.onclick = () => {
+      snd('click'); const L = D().why, last = L[L.length - 1], t = Date.now(), e = { t: t, w: b.dataset.w, c: catOf(it), g: String(it.tag || '').replace(/^🔂[^·]*· /, '').slice(0, 30), q: String(it.q).slice(0, 90), a: String(it.opts ? it.opts[0] : '') };
+      if (last && last.q === e.q && t - last.t < 6e5) L[L.length - 1] = e; else L.push(e);
+      if (L.length > 300) L.splice(0, L.length - 300);
+      root.querySelectorAll('[data-w]').forEach(x => x.classList.toggle('on', x === b)); save();
+    });
+  }
+  // 日ごとの 正解・まちがいの 数 (教科ごと)
+  function tally(it, ok) { const d = new Date(), k = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(), T = D().day, o = T[k] || (T[k] = {}), c = catOf(it), r = o[c] || (o[c] = [0, 0]); r[ok ? 0 : 1]++; const ks = Object.keys(T); if (ks.length > 60) delete T[ks[0]]; }
   function qDone() {
     const Z = QZ, cfg = Z.cfg, n = cfg.items.length, pct = Math.round(Z.ok / n * 100);
     if (cfg.onDone) cfg.onDone(Z.ok, n);
@@ -480,12 +519,12 @@ const Juken = (function () {
   function mixList() {
     const A = agriList().filter(o => isDue(D().agri.rec, o.k)).map(o => ({ a: o, ng: D().agri.rec[o.k][3] })), B = [];
     RR().U.forEach(u => u.q.forEach((q, i) => { const k = u.id + ':' + i, r = rec(k); if (r && r[1] <= Date.now()) B.push({ r: { u: u, i: i, k: k }, ng: r[3] }); }));
-    return shuffle(A.concat(B)).sort((x, y) => (y.ng > 0) - (x.ng > 0));
+    return shuffle(A.concat(B, EXTRA._mix ? EXTRA._mix() : [])).sort((x, y) => (y.ng > 0) - (x.ng > 0));
   }
   function mixReview() {
     setArea(''); const L = mixList();
     if (!L.length) return show(head('🔁 きょうの 復習', '', 'home') + '<div class="jk-card jk-res"><div class="jk-big">✨</div><p>いま 復習する 問題は ありません。<br>解いた 問題は、1日後 → 3日後 → 7日後 → 14日後 に ここへ もどって きます。まちがえた 問題は すぐに 出ます。</p></div><button class="jk-primary" data-go="rday">理科の 今日の 問題へ</button><button class="jk-secondary" data-go="atest">社会の 総合テストへ</button>');
-    quiz({ title: '🔁 きょうの 復習', back: 'home', items: L.slice(0, D().n === 999 ? 50 : D().n).map(o => o.a ? agriItems([o.a], true)[0] : r4Items([o.r])[0]), again: mixReview });
+    quiz({ title: '🔁 きょうの 復習', back: 'home', items: L.slice(0, D().n === 999 ? 50 : D().n).map(o => o.x ? o.x() : o.a ? agriItems([o.a], true)[0] : r4Items([o.r])[0]), again: mixReview });
   }
   function r4Weak() {
     const keys = dueKeys(); if (!keys.length) { show(head('🔁 苦手 復習', '', 'r4') + '<div class="jk-card jk-res"><div class="jk-big">✨</div><p>いま 復習する 問題は ありません。<br>まちがえた 問題は 1日後・3日後・7日後に ここに 出てきます。</p></div><button class="jk-primary" data-go="rday">今日の 10問へ</button>'); return; }
@@ -636,12 +675,14 @@ const Juken = (function () {
   };
 
   function open(v) { showPage('pageJuken'); go(v || 'home'); }
-  function stop() { stopTalk(); stopTimer(); }
+  function stop() { stopTalk(); stopTimer(); stopPad(); }
   function fig56(id) {
     const f = typeof R56_FIG !== 'undefined' && R56_FIG[id]; if (!f) return '';
     return f[0] === 'table' ? tableFig(f[1], f[2], f[3]) : fig(Object.assign({ type: f[0] }, f[1]));
   }
   function stats() { const d = D(); return { agriSeen: Object.keys(d.agri.seen).length, r4: Object.keys(d.r4.rec).length }; }
   try { const pg = page(); if (pg) new MutationObserver(() => { if (!pg.classList.contains('active')) stop(); }).observe(pg, { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
-  return { open: open, stop: stop, stats: stats, go: go, _gen: GEN, _items: () => ({ agri: AG(), r4: RR() }) };
+  return { open: open, stop: stop, stats: stats, go: go, _gen: GEN, _last: () => QZ && QZ.cfg.items[QZ.i], _items: () => ({ agri: AG(), r4: RR() }),
+    // juken-plus.js 用
+    api: { D: D, save: save, snd: snd, esc: esc, pick: pick, rnd: rnd, shuffle: shuffle, show: show, head: head, setArea: setArea, bind: bind, quiz: quiz, go: go, nSeg: nSeg, bindN: bindN, numOpts: numOpts, mark: mark, fig: fig, figWrap: figWrap, tableFig: tableFig, talk: talk, sayBtn: sayBtn, EXTRA: EXTRA, LIST: LIST, SUBJ: SUBJ, EXT: EXT, WHY: WHY, page: page, $: $, rank: rank, whyHtml: whyHtml, bindWhy: bindWhy, tally: tally } };
 })();

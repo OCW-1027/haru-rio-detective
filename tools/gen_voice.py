@@ -13,9 +13,9 @@ import numpy as np, soundfile as sf
 
 VOICE = {'W': 'af_heart', 'M': 'am_michael', 'N': 'af_bella',   # 女性 · 男性 · ナレーター
          'BW': 'bf_emma', 'BM': 'bm_george', 'BF': 'bm_fable',    # イギリス英語 (シーズン3 の 証人)
-         'H': 'af_sky', 'R': 'af_aoede', 'D': 'am_fenrir', 'K': 'af_nova', 'S': 'am_eric', 'E': 'am_echo'}   # ハル リオ コラドン コラリン シロ エコー
-PITCH = {'H': 1.16, 'R': 1.34, 'D': 1.42, 'K': 1.22, 'S': 1.32, 'E': 0.94}   # 声の 高さ (速さは かえない)
-FX = {'E': 'aecho=0.8:0.6:90|170:0.35|0.2'}
+         'H': 'af_sky', 'R': 'af_aoede', 'D': 'am_fenrir', 'K': 'af_nova', 'S': 'am_eric', 'E': 'am_echo', 'T': 'bm_george'}   # ハル リオ コラドン コラリン シロ エコー
+PITCH = {'H': 1.16, 'R': 1.34, 'D': 1.42, 'K': 1.22, 'S': 1.32, 'E': 0.94, 'T': 0.86}   # 声の 高さ (速さは かえない)
+FX = {'E': 'aecho=0.8:0.6:90|170:0.35|0.2', 'T': 'aecho=0.8:0.7:14|23:0.5|0.35'}   # T = 計算機械 タリー (金属の ひびき)
 
 def key(t, r):
     h = 0x811c9dc5

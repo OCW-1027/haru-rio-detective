@@ -74,7 +74,7 @@ const Hub = (function () {
     add({ id: 'world', cat: 'mission', grp: 'シーズン1', img: KORADON, name: 'コラドン航空 世界追跡', sub: () => '怪盗を 追って 世界を 飛ぼう · 解決 ' + cnt(safe(() => v2().world.cleared)) + '/6', go: () => WorldChase.open() });
     add({ id: 'lab', cat: 'mission', grp: 'シーズン1', icon: '🧪', name: 'ラボ探偵', sub: () => '実験で トリックを 見ぬけ · 解決 ' + cnt(safe(() => v2().lab.cleared)) + '/' + safe(() => LabDetective._cases.length, 5), go: () => LabDetective.open() });
     // 道場
-    add({ id: 'juken', cat: 'dojo', icon: '📚', name: '4教科 道場 (国・算・社・理)', sub: () => '社会「日本の 農林水産業」・理科「中学受験 4〜6年」 · 問題 850問 + 計算・グラフは 無限', go: () => Juken.open() });
+    add({ id: 'juken', cat: 'dojo', icon: '📚', name: '4教科 道場 (国・算・社・理)', sub: () => '中学受験 国語・算数・社会・理科 · 一問一答 1,270問 + 算数 101の 型・計算は 毎回 新しい · まちがいノート', go: () => Juken.open() });
     add({ id: 'eiken', cat: 'dojo', icon: '🥋', name: '英検道場', sub: () => '2級・準1級 単語・リスニング・作文・模試50回', go: () => Eiken.open() });
     add({ id: 'kanken', cat: 'dojo', icon: '🈴', name: '漢検道場', sub: () => { const k = safe(() => Kanken.stats(), null); return k && k.solved ? k.name + ' 覚えた ' + k.mastered + '/' + k.total + '字' + (k.best != null ? ' · 模試 ' + k.best + '点' : '') : '10級〜1級 · 書き順・手書き・本番形式'; }, go: () => Kanken.open() });
     add({ id: 'indian', cat: 'dojo', icon: '🇮🇳', name: 'インド式 計算道場', sub: () => { const d = safe(() => v2().indian.t, {}) || {}; const n = safe(() => IM.T.length, 26); return n + 'の ワザ · ★ ' + Object.keys(d).reduce((a, k) => a + (d[k].stars || 0), 0) + '/' + n * 3; }, go: () => IndianMath.open() });
@@ -161,7 +161,7 @@ const Hub = (function () {
     h += '<button class="hub-story" id="hubStory"><span class="hub-story-k">シーズン1</span><b>知のカケラ</b><small class="hub-story-t">怪盗ブランクを 追え</small><span class="hub-story-bar"><span style="width:' + (sg / 12 * 100) + '%"></span></span><small>カケラ ' + sg + ' / 12</small></button>';
     h += '<button class="hub-story s2" id="hubStory2"><span class="hub-story-k">シーズン2</span><b>白紙の ページ</b><small class="hub-story-t">怪盗ブランクの 正体</small><span class="hub-story-bar"><span style="width:' + (s2g / 6 * 100) + '%"></span></span><small>真実の カケラ ' + s2g + ' / 6</small></button>';
     const s3 = v2().s3 || {}, s3n = cnt(s3.done);
-    h += '<button class="hub-story s3 no-furi" id="hubStory3"><span class="hub-story-k">Season 3 · All in English' + (s3.seen ? '' : ' 🆕') + '</span><b>The Missing Word</b><small class="hub-story-t">Six cities. Six cases. One stolen word at a time.</small><span class="hub-story-bar"><span style="width:' + (s3n / 6 * 100) + '%"></span></span><small>Cases solved ' + s3n + ' / 6' + ((s3.fin || {}).won ? ' · 🏆 Completed' : '') + '</small></button>';
+    h += '<button class="hub-story s3 no-furi" id="hubStory3"><span class="hub-story-k">Season 3 · All in English' + (s3.seen ? '' : ' 🆕') + '</span><b>The Missing Word</b><small class="hub-story-t">Twelve cities. Twelve cases. Pre-1 level.</small><span class="hub-story-bar"><span style="width:' + (s3n / 12 * 100) + '%"></span></span><small>Cases solved ' + s3n + ' / 12' + ((s3.fin2 || {}).won ? ' · 🏆 Completed' : '') + '</small></button>';
     h += '</section>';
 
     // カテゴリ: 見出し (タップで くわしい 画面) + 中身を すべて ボタンで 表示

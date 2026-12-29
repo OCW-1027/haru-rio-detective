@@ -167,3 +167,33 @@
 .jk-gseg small { display: block; font-size: 10.5px; font-weight: 600; opacity: .85; }
 .jk-fig .jk-seg { margin: 0; }
 .jk-subjs + .jk-big { margin-top: 14px; }
+/* juken-plus: 数字の 入力・まちがいの 理由・読解 */
+.jk-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 340px; width: 100%; margin: 0 auto; }
+.jk-pad button { border: 2px solid #d8cfbd; background: #fff; border-radius: 12px; padding: 12px 0; font-size: 20px; font-weight: 800; font-family: inherit; color: #26323d; cursor: pointer; }
+.jk-pad button:active { background: #f3ead2; }
+.jk-pad .go { grid-column: 1 / -1; background: #2a6a9a; border-color: #2a6a9a; color: #fff; font-size: 17px; }
+.jk-pad button:disabled { opacity: .45; }
+.jk-pin { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-height: 50px; border: 2px solid #2a6a9a; border-radius: 12px; background: #fff; padding: 4px 14px; }
+.jk-pin b { font-size: 26px; min-height: 34px; }
+.jk-pin span { font-size: 15px; color: #6a7078; }
+.jk-dg { color: #a03a1a; font-weight: 700; }
+.jk-re { color: #5a4a8a; font-size: 12.5px !important; }
+.jk-trap { background: #fff6e2; border: 1px solid #ecd39a; border-radius: 10px; padding: 8px 10px; font-size: 13.5px !important; }
+.jk-why { border: 2px dashed #e0c9a8; border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; background: #fffdf6; }
+.jk-why p { margin: 0 0 8px; font-size: 12.5px; color: #6a5a3a; }
+.jk-why button { border: 2px solid #e0d6c0; background: #fff; border-radius: 99px; padding: 8px 12px; margin: 0 6px 6px 0; font-family: inherit; font-size: 13.5px; font-weight: 700; color: #4a4030; cursor: pointer; }
+.jk-why button.on { background: #ffe9b0; border-color: #e0a42a; }
+.jk-qt.sm { font-size: 15.5px; }
+.jk-det summary { cursor: pointer; font-weight: 700; color: #2a6a9a; padding: 8px 0; }
+.jk-first p { font-size: 13.5px; line-height: 1.8; margin: 2px 0; }
+.jk-first { background: #fffaf0; }
+.jk-pas p { font-size: 16px; line-height: 2.1; margin: 0 0 8px; padding-left: 26px; position: relative; }
+.jk-pas p:first-of-type { padding-right: 44px; }
+.jk-pas i { position: absolute; left: 0; top: 7px; font-style: normal; font-size: 11px; width: 18px; height: 18px; line-height: 18px; text-align: center; border-radius: 50%; background: #efe6d2; color: #7a6a4a; }
+.jk-pas u { text-decoration-thickness: 2px; text-underline-offset: 5px; text-decoration-color: #c0504a; }
+.jk-opt.pick { border-color: #2a6a9a; background: #eaf3fb; }
+.jk-ex { width: 100%; box-sizing: border-box; border: 2px solid #d8cfbd; border-radius: 12px; padding: 12px; font-size: 17px; font-family: inherit; margin-top: 8px; }
+.jk-cnt { display: block; text-align: right; font-size: 12px; color: #6a7078; margin: 2px 4px 6px; }
+.jk-grid9 { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; font-size: 26px; }
+.jk-grid9 span { min-width: 42px; text-align: center; background: #fbf9f3; border: 1px solid #e6dcc4; border-radius: 10px; padding: 6px 4px; font-weight: 800; }
+.jk-res .jk-big { text-align: center; }

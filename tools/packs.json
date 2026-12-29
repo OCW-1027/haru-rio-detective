@@ -342,7 +342,12 @@
    "data/rika4-more.js",
    "data/rika56-data.js",
    "data/rika56-gen.js",
-   "engine/juken.js"
+   "engine/juken.js",
+   "data/sansu-data.js",
+   "data/sansu-data2.js",
+   "data/kokugo-data.js",
+   "data/shakai-data.js",
+   "engine/juken-plus.js"
   ],
   "world": [
    "data/world-map.js",
@@ -351,6 +356,9 @@
   ],
   "s3": [
    "data/season3.js",
+   "data/season3-deep.js",
+   "data/season3-part2.js",
+   "data/season3-part2b.js",
    "engine/season3.js"
   ]
  },
