@@ -38266,7 +38266,7 @@ const Hub = (function () {
     add({ id: 'world', cat: 'mission', grp: 'シーズン1', img: KORADON, name: 'コラドン航空 世界追跡', sub: () => '怪盗を 追って 世界を 飛ぼう · 解決 ' + cnt(safe(() => v2().world.cleared)) + '/6', go: () => WorldChase.open() });
     add({ id: 'lab', cat: 'mission', grp: 'シーズン1', icon: '🧪', name: 'ラボ探偵', sub: () => '実験で トリックを 見ぬけ · 解決 ' + cnt(safe(() => v2().lab.cleared)) + '/' + safe(() => LabDetective._cases.length, 5), go: () => LabDetective.open() });
     // 道場
-    add({ id: 'juken', cat: 'dojo', icon: '📚', name: '4教科 道場 (国・算・社・理)', sub: () => '🆕 社会「日本の 農林水産業」・理科「中学受験 4年」 · 教科ごとに まとめて', go: () => Juken.open() });
+    add({ id: 'juken', cat: 'dojo', icon: '📚', name: '4教科 道場 (国・算・社・理)', sub: () => '社会「日本の 農林水産業」・理科「中学受験 4〜6年」 · 問題 850問 + 計算・グラフは 無限', go: () => Juken.open() });
     add({ id: 'eiken', cat: 'dojo', icon: '🥋', name: '英検道場', sub: () => '2級・準1級 単語・リスニング・作文・模試50回', go: () => Eiken.open() });
     add({ id: 'kanken', cat: 'dojo', icon: '🈴', name: '漢検道場', sub: () => { const k = safe(() => Kanken.stats(), null); return k && k.solved ? k.name + ' 覚えた ' + k.mastered + '/' + k.total + '字' + (k.best != null ? ' · 模試 ' + k.best + '点' : '') : '10級〜1級 · 書き順・手書き・本番形式'; }, go: () => Kanken.open() });
     add({ id: 'indian', cat: 'dojo', icon: '🇮🇳', name: 'インド式 計算道場', sub: () => { const d = safe(() => v2().indian.t, {}) || {}; const n = safe(() => IM.T.length, 26); return n + 'の ワザ · ★ ' + Object.keys(d).reduce((a, k) => a + (d[k].stars || 0), 0) + '/' + n * 3; }, go: () => IndianMath.open() });

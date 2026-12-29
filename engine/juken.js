@@ -1,7 +1,7 @@
 /* engine/juken.js — 4教科 道場 (国語・算数・社会・理科) の 入口 と、新しい 2つの コーナー
  *   ① 社会「日本の 農林水産業」(data/agri-data.js: AGRI) — 地図・グラフ・図かん・読み上げ・クイズ・地図クイズ
- *   ② 理科「中学受験 理科 4年」(data/rika4-data.js: R4) — 要点・図・一問一答・計算 練習 (無限 出題)・苦手 復習・分野チャート・TZ チャレンジ
- * 画面: pageJuken (#jkArea)。保存: State.v2.juken = { agri: {seen, quiz, map}, r4: {rec, gen, chal}, lv }
+ *   ② 理科「中学受験 理科 4〜6年」(data/rika4-data.js: R4 + rika4-more.js 追加問題 + rika56-data.js 5・6年 + rika56-gen.js 計算) — 要点・図・一問一答・計算 練習 (無限 出題)・苦手 復習・分野チャート・TZ チャレンジ
+ * 画面: pageJuken (#jkArea)。保存: State.v2.juken = { agri: {seen, quiz, map, rec}, r4: {rec, gen, chal, g: 見ている 学年, gmax: 今日の 問題の はんい}, lv, n: 1回の 問題数 }
  * Dependencies: State, saveState, showPage, sfx, JPMAP, AGRI, R4 (なくても 入口は 動く)
  */
 const Juken = (function () {
@@ -16,9 +16,9 @@ const Juken = (function () {
   function D() {
     if (!State.v2) State.v2 = {};
     const d = State.v2.juken || (State.v2.juken = {});
-    d.agri = d.agri || {}; d.agri.seen = d.agri.seen || {}; d.agri.quiz = d.agri.quiz || {}; d.agri.map = d.agri.map || {};
+    d.agri = d.agri || {}; d.agri.seen = d.agri.seen || {}; d.agri.quiz = d.agri.quiz || {}; d.agri.map = d.agri.map || {}; d.agri.rec = d.agri.rec || {};
     d.r4 = d.r4 || {}; d.r4.rec = d.r4.rec || {}; d.r4.gen = d.r4.gen || {}; d.r4.chal = d.r4.chal || 0;
-    if (!d.lv) d.lv = 'all';
+    if (!d.lv) d.lv = 'all'; if (!d.n) d.n = 10; if (!d.r4.g) d.r4.g = 4; if (!d.r4.gmax) d.r4.gmax = 4;
     return d;
   }
   function save() { try { saveState(); } catch (e) {} }
@@ -34,7 +34,7 @@ const Juken = (function () {
     const p = page(); if (p && LIST[cur]) SCR[cur] = p.scrollTop;
     cur = v;
     const [k, a] = v.split(':');
-    const R = { home: home, subj: subj, agri: agriHome, ach: agriCh, amap: agriMap, atest: agriTest, r4: r4Home, ru: r4Unit, rq: r4UnitQuiz, rg: r4Gen, rday: r4Daily, rchal: r4Chal, rtips: r4Tips, rweak: r4Weak };
+    const R = { home: home, subj: subj, agri: agriHome, ach: agriCh, amap: agriMap, atest: agriTest, r4: r4Home, ru: r4Unit, rq: r4UnitQuiz, rg: r4Gen, rday: r4Daily, rchal: r4Chal, rtips: r4Tips, rweak: r4Weak, mix: mixReview, agraph: agriGraph, aweak: agriWeak };
     (R[k] || home)(a);
     if (p) { const y = LIST[v] ? (SCR[v] || 0) : 0; p.scrollTop = y; requestAnimationFrame(() => { p.scrollTop = y; }); }
   }
@@ -46,6 +46,9 @@ const Juken = (function () {
     root.querySelectorAll('[data-say]').forEach(b => b.onclick = e => { e.stopPropagation(); const t = b.closest('[data-text]'); talk(t ? t.dataset.text : b.dataset.say, b); });
     root.querySelectorAll('[data-ext]').forEach(b => b.onclick = () => { snd('click'); stopTalk(); try { EXT[b.dataset.ext].go(); } catch (e) { console.warn(e); } });
   }
+  // 1回の 問題数 (10・20・30・全部)
+  const nSeg = () => '<div class="jk-seg jk-nseg"><span>1回の 問題数</span>' + [10, 20, 30, 999].map(n => '<button data-n="' + n + '" class="' + (D().n === n ? 'on' : '') + '">' + (n === 999 ? '全部' : n + '問') + '</button>').join('') + '</div>';
+  const bindN = r => r.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { snd('click'); D().n = +b.dataset.n; save(); r.querySelectorAll('[data-n]').forEach(x => x.classList.toggle('on', x === b)); });
   function show(html, after) { const r = area(); r.innerHTML = html; bind(r); if (after) after(r); }
 
   // ───── 読み上げ (日本語 音声) ─────
@@ -95,7 +98,7 @@ const Juken = (function () {
     jp: { icon: '📖', name: '国語', col: '#c0504a', mine: [], ext: ['kanken', 'lit', 'news2', 'court', 'code'], note: '読解・ことばの きまり・記述の 道場は つぎに 作る 予定です。' },
     math: { icon: '🔢', name: '算数', col: '#2a6a9a', mine: [], ext: ['elem', 'indian', 'mathworld', 'mathLearn', 'mathCase', 'code'] },
     soc: { icon: '🗾', name: '社会', col: '#b0602a', mine: [['agri', '🌾', '日本の 農林水産業', '米・野菜・くだもの・畜産・水産・林業 + 自給率・世界の 農業 (小4〜中3)']], ext: ['japan', 'time', 'wq', 'scilad', 'socCase', 'heritage', 'court', 'news2'] },
-    sci: { icon: '🔬', name: '理科', col: '#4a9a4a', mine: [['r4', '🎓', '中学受験 理科 4年', '予習シリーズ 4年の 単元順 · 要点・計算・苦手 復習・TZ チャレンジ']], ext: ['scilab', 'wxlab', 'labd', 'scilad', 'sciCase'] },
+    sci: { icon: '🔬', name: '理科', col: '#4a9a4a', mine: [['r4', '🎓', '中学受験 理科 4〜6年', '49単元 · 690問 + 計算は 無限 · 苦手 復習・TZ チャレンジ']], ext: ['scilab', 'wxlab', 'labd', 'scilad', 'sciCase'] },
   };
   function home() {
     setArea('');
@@ -104,8 +107,9 @@ const Juken = (function () {
       const s = SUBJ[k];
       h += '<button class="jk-subj" style="--c:' + s.col + '" data-go="subj:' + k + '"><span class="jk-si">' + s.icon + '</span><b>' + s.name + '</b><small>' + (s.mine.length ? '🆕 ' + s.mine.map(m => m[2]).join('・') : (s.ext.length + 'の コーナー')) + '</small></button>';
     });
-    h += '</div>';
-    show(h);
+    const due = mixList().length;
+    h += '</div><button class="jk-big" style="--c:#7a4a9a" data-go="mix"><span class="jk-bi">🔁</span><span><b>きょうの 復習 (理科 + 社会)</b><small>' + (due ? due + '問が 待って いるよ。まちがえた 問題から 出ます' : '解いた 問題が 1日・3日・7日・14日後に もどって きます') + '</small></span></button>' + nSeg();
+    show(h, bindN);
   }
   function subj(k) {
     const s = SUBJ[k] || SUBJ.soc; setArea(k === 'sci' ? 'science' : k === 'soc' ? 'soc' : '');
@@ -292,8 +296,10 @@ const Juken = (function () {
       const cards = c.cards.filter(hasLv), seen = cards.filter(k => d.seen[c.id + ':' + k.t]).length, best = d.quiz[c.id];
       h += '<button class="jk-ch" style="--c:' + c.col + '" data-go="ach:' + c.id + '"><span class="jk-ci">' + c.icon + '</span><b>' + c.name + '</b><small>' + c.sub + '</small><span class="jk-mini"><i style="width:' + (cards.length ? seen / cards.length * 100 : 0) + '%"></i></span><em>' + seen + '/' + cards.length + (best != null ? ' · クイズ ' + best + '%' : '') + '</em></button>';
     });
-    h += '</div><div class="jk-two"><button class="jk-tool" data-go="amap"><span>🗾</span><b>地図クイズ</b><small>産地を 地図で タップ · ' + Object.keys(d.map).filter(k => d.map[k][0] > 0).length + '/' + A.mapq.length + '</small></button><button class="jk-tool" data-go="atest"><span>📝</span><b>総合テスト</b><small>全部の 章から 15問</small></button></div>';
-    show(h, r => r.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { snd('click'); D().lv = b.dataset.lv; save(); agriHome(); }));
+    h += '</div><div class="jk-two"><button class="jk-tool" data-go="amap"><span>🗾</span><b>地図クイズ</b><small>産地を 地図で タップ · ' + Object.keys(d.map).filter(k => d.map[k][0] > 0).length + '/' + A.mapq.length + '</small></button><button class="jk-tool" data-go="atest"><span>📝</span><b>総合テスト</b><small>全部の 章から (' + A.ch.reduce((n, c) => n + c.quiz.length, 0) + '問)</small></button></div>';
+    const wk = agriList().filter(o => isDue(d.rec, o.k) && d.rec[o.k][3] > 0).length;
+    h += '<div class="jk-two"><button class="jk-tool" data-go="agraph"><span>📊</span><b>グラフを 読む</b><small>差・合計・何倍・いちばん 変わった 時期 (毎回 新しい 問題)</small></button><button class="jk-tool" data-go="aweak"><span>🔁</span><b>苦手 復習</b><small>' + (wk ? wk + '問 待って いる' : 'いまは 0問') + '</small></button></div>' + nSeg();
+    show(h, r => { bindN(r); r.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { snd('click'); D().lv = b.dataset.lv; save(); agriHome(); }); });
   }
   function agriCh(id) {
     setArea('soc');
@@ -306,23 +312,56 @@ const Juken = (function () {
       h += '<div class="jk-card jk-lesson' + (adv ? ' adv' : '') + '" data-text="' + esc(k.t + '。' + k.txt.join(' ')) + '" data-key="' + esc(c.id + ':' + k.t) + '"><div class="jk-lh"><span class="jk-lv">' + (adv ? '🌿 発展 ' : '') + k.lv + '</span><b>' + (i + 1) + '. ' + esc(k.t.replace('【発展】', '')) + '</b>' + sayBtn + '</div>' + k.txt.map(p => '<p>' + esc(p) + '</p>').join('') + fig(k.fig) + '</div>';
     });
     const idx = A.ch.indexOf(c), nx = A.ch[idx + 1];
-    h += '<button class="jk-primary" id="jkChQ2">📝 クイズで 確かめる</button>' + (nx ? '<button class="jk-secondary" data-go="ach:' + nx.id + '">次の 章: ' + nx.icon + ' ' + nx.name + ' →</button>' : '');
+    h += nSeg() + '<button class="jk-primary" id="jkChQ2">📝 クイズで 確かめる</button>' + (nx ? '<button class="jk-secondary" data-go="ach:' + nx.id + '">次の 章: ' + nx.icon + ' ' + nx.name + ' →</button>' : '');
     show(h, r => {
       // 見た カードを 記録 (画面に 入ったら)
       const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { const k = e.target.dataset.key; if (k && !d.seen[k]) { d.seen[k] = 1; save(); } } }), { threshold: 0.5 }) : null;
       r.querySelectorAll('.jk-lesson').forEach(el => { if (io) io.observe(el); else d.seen[el.dataset.key] = 1; });
+      bindN(r);
       const startQ = () => { snd('click'); agriQuiz(c); };
       $('jkChQ').onclick = startQ; $('jkChQ2').onclick = startQ;
       $('jkAll').onclick = e => talk(cards.map(k => k.t + '。' + k.txt.join(' ')).join(' '), e.currentTarget);
     });
   }
+  // 記録つきの 問題 (章id:番号)。R = 記録の 表
+  function agriList() { const out = []; AG().ch.forEach(c => c.quiz.forEach((q, i) => { if (D().lv === 'all' || q[0].indexOf('【発展】') < 0) out.push({ c: c, i: i, k: c.id + ':' + i }); })); return out; }
+  function agriItems(list, tag) { return list.map(o => { const q = o.c.quiz[o.i]; return { q: q[0], opts: q[1], exp: q[2], tag: tag ? o.c.icon + ' ' + o.c.name : '', onAns: ok => mark(o.k, ok, D().agri.rec) }; }); }
+  // 出す 順: まちがえて 復習の 日が 来た → まだ 解いて いない → 忘れかけ → 覚えた
+  function rank(list, R) { const now = Date.now(), w = o => { const r = R[o.k]; return !r ? 1 : r[1] <= now ? (r[3] > 0 ? 0 : 2) : 3; }; return shuffle(list).sort((a, b) => w(a) - w(b)); }
+  const isDue = (R, k) => { const r = R[k]; return !!r && r[1] <= Date.now(); };
+  function agriWeak() {
+    const R = D().agri.rec, L = agriList().filter(o => isDue(R, o.k) && R[o.k][3] > 0);
+    if (!L.length) return show(head('🔁 苦手 復習 (農林水産業)', '', 'agri') + '<div class="jk-card jk-res"><div class="jk-big">✨</div><p>いま 復習する 問題は ありません。</p></div><button class="jk-primary" data-go="atest">総合テストへ</button>');
+    quiz({ title: '🔁 苦手 復習 (農林水産業)', back: 'agri', items: agriItems(shuffle(L).slice(0, D().n), true), again: agriWeak });
+  }
+  // グラフを 読む 問題 (章の グラフから 自動で 作る → 何回でも 新しい)
+  function graphItem() {
+    const F = []; AG().ch.forEach(c => c.cards.forEach(k => { const f = k.fig; if (!f || !hasLv(k)) return; if (f.type === 'line') F.push([c, f]); else if ((f.type === 'rank' || f.type === 'bar' || f.type === 'pie') && f.items.length >= 4) F.push([c, f]); }));
+    const [c, f] = pick(F), u = f.unit || '%', out = o => Object.assign({ svg: fig(f), tag: '📊 グラフを 読む · ' + c.name }, o), t2 = v => Math.round(v * 10) / 10;
+    if (f.type === 'line') {
+      const s = pick(f.s), n = f.x.length, a = rnd(n - 1), b = a + 1 + rnd(n - a - 1), d = t2(s.v[b] - s.v[a]), nm = f.s.length > 1 ? '「' + s.n + '」は ' : '';
+      if (d === 0) return graphItem();
+      if (rnd(2)) return out({ q: nm + f.x[a] + ' から ' + f.x[b] + ' までに どう かわった?', opts: numOpts(Math.abs(d), '', [Math.abs(d) * 2, s.v[b], s.v[a]]).map(v => v + u + (d > 0 ? ' ふえた・上がった' : ' へった・下がった')).slice(0, 3).concat([Math.abs(d) + u + (d > 0 ? ' へった・下がった' : ' ふえた・上がった')]), steps: [f.x[b] + ': ' + s.v[b] + u + '、' + f.x[a] + ': ' + s.v[a] + u, 'ちがい = ' + Math.abs(d) + u] });
+      let mi = 0; for (let i = 1; i < n; i++) if (Math.abs(s.v[i] - s.v[i - 1]) > Math.abs(s.v[mi + 1] - s.v[mi])) mi = i - 1;
+      const difs = s.v.slice(1).map((v, i) => Math.abs(v - s.v[i])); if (difs.filter(x => Math.abs(x - difs[mi]) < 1e-9).length > 1 || n < 5) return graphItem();
+      const L = i => f.x[i] + ' → ' + f.x[i + 1];
+      return out({ q: nm + 'となり合う 時期で、いちばん 大きく かわった のは?', opts: [L(mi)].concat(shuffle([...Array(n - 1).keys()].filter(i => i !== mi)).slice(0, 3).map(L)), steps: ['線の かたむきが いちばん 急な ところを さがす', L(mi) + ': ' + t2(difs[mi]) + u] });
+    }
+    const I = f.items.map(i => f.type === 'rank' ? [i[1], i[2]] : [String(i[0]).replace(/\n/g, ' '), i[1]]).filter(i => i[0] !== 'その他'), t = rnd(3);
+    if (I.length < 3) return graphItem();
+    if (t === 0 && I[0][1] < 1e6) { const [a, b] = shuffle(I).slice(0, 2).sort((x, y) => y[1] - x[1]), d = t2(a[1] - b[1]); if (d <= 0) return graphItem(); return out({ q: '「' + a[0] + '」と 「' + b[0] + '」の 差は?', opts: numOpts(d, u, [t2(a[1] + b[1]), b[1], t2(d * 2)]), steps: [a[1] + ' − ' + b[1] + ' = ' + d + u] }); }
+    if (t === 1) { const s = t2(I[0][1] + I[1][1]); return out({ q: '「' + I[0][0] + '」と 「' + I[1][0] + '」を 合わせると?', opts: numOpts(s, u, [t2(I[0][1] - I[1][1]), t2(s + I[2][1]), I[0][1]]), steps: [I[0][1] + ' + ' + I[1][1] + ' = ' + s + u] }); }
+    const P = []; I.forEach(a => I.forEach(b => { const r = a[1] / b[1]; if (b[1] > 0 && r >= 1.8 && Math.abs(r - Math.round(r)) <= 0.12 * Math.round(r) && Math.round(r) <= 30) P.push([a, b, Math.round(r)]); }));
+    if (!P.length) return graphItem();
+    const [a, b, r] = pick(P); return out({ q: '「' + a[0] + '」は 「' + b[0] + '」の およそ 何倍?', opts: numOpts(r, '倍', [r + 1, r * 2, r + 3]), steps: [a[1] + ' ÷ ' + b[1] + ' = ' + t2(a[1] / b[1]) + ' → 約 ' + r + '倍'] });
+  }
+  function agriGraph() { setArea('soc'); const items = []; for (let i = 0; i < Math.min(20, D().n); i++) items.push(graphItem()); quiz({ title: '📊 グラフを 読む', back: 'agri', items: items, again: agriGraph }); }
   function agriQuiz(c) {
-    const items = shuffle(c.quiz.filter(q => D().lv === 'all' || q[0].indexOf('【発展】') < 0)).map(q => ({ q: q[0], opts: q[1], exp: q[2] }));
-    quiz({ title: c.icon + ' ' + c.name + ' クイズ', back: 'ach:' + c.id, items: items, onDone: (ok, n) => { const d = D().agri, p = Math.round(ok / n * 100); if (d.quiz[c.id] == null || p > d.quiz[c.id]) d.quiz[c.id] = p; } });
+    const L = agriList().filter(o => o.c === c), items = agriItems(shuffle(rank(L, D().agri.rec).slice(0, D().n)));
+    quiz({ title: c.icon + ' ' + c.name + ' クイズ', back: 'ach:' + c.id, again: () => agriQuiz(c), items: items, onDone: (ok, n) => { const d = D().agri, p = Math.round(ok / n * 100); if (d.quiz[c.id] == null || p > d.quiz[c.id]) d.quiz[c.id] = p; } });
   }
   function agriTest() {
-    const all = []; AG().ch.forEach(c => c.quiz.forEach(q => { if (D().lv === 'all' || q[0].indexOf('【発展】') < 0) all.push({ q: q[0], opts: q[1], exp: q[2], tag: c.icon + ' ' + c.name }); }));
-    quiz({ title: '📝 農林水産業 総合テスト', back: 'agri', items: shuffle(all).slice(0, 15), again: agriTest });
+    quiz({ title: '📝 農林水産業 総合テスト', back: 'agri', items: agriItems(shuffle(rank(agriList(), D().agri.rec).slice(0, D().n === 999 ? 50 : D().n)), true), again: agriTest });
   }
   function agriMap() {
     setArea('soc');
@@ -357,13 +396,15 @@ const Juken = (function () {
   const RR = () => (typeof R4 !== 'undefined' ? R4 : { U: [], F: {}, TIPS: [] });
   const BOX = [0, 1, 3, 7, 14];     // 正解 回数ごとの 次の 復習 (日)
   function rec(k) { return D().r4.rec[k]; }
-  function mark(k, ok) {
-    const R = D().r4.rec, r = R[k] || [0, 0, 0, 0];   // [box, due, ok, ng]
+  function mark(k, ok, tbl) {
+    const R = tbl || D().r4.rec, r = R[k] || [0, 0, 0, 0];   // [box, due, ok, ng]
     if (ok) { r[0] = Math.min(r[0] + 1, BOX.length - 1); r[1] = dueIn(BOX[r[0]]); r[2]++; }
     else { r[0] = 0; r[1] = Date.now(); r[3]++; }
     R[k] = r;
   }
   function unitStat(u) { let ok = 0, ng = 0, mas = 0; u.q.forEach((q, i) => { const r = rec(u.id + ':' + i); if (r) { ok += r[2]; ng += r[3]; if (r[0] >= 3) mas++; } }); const g = D().r4.gen[u.gen] || [0, 0]; return { ok: ok + g[0], ng: ng + g[1], mas: mas, tot: u.q.length }; }
+  const gr = u => u.g || 4;
+  const inRange = u => gr(u) <= D().r4.gmax;
   function fieldStat() {
     const o = {}; Object.keys(RR().F).forEach(f => o[f] = [0, 0]);
     RR().U.forEach(u => { const s = unitStat(u); o[u.f][0] += s.ok; o[u.f][1] += s.ng; });
@@ -390,45 +431,65 @@ const Juken = (function () {
   }
   function r4Home() {
     setArea('science');
-    const R = RR(), due = dueKeys().length;
-    let h = head('🎓 中学受験 理科 4年', '予習シリーズ 4年の 単元順 · 4分野', 'subj:sci') + radar();
-    h += '<div class="jk-two"><button class="jk-tool hot" data-go="rday"><span>📅</span><b>今日の 10問</b><small>苦手 → 低い 分野 → 新しい 問題 の 順</small></button><button class="jk-tool" data-go="rchal"><span>⏱</span><b>TZ チャレンジ</b><small>計算 10問 · 1問 60秒 · 最高 ' + (D().r4.chal || 0) + '点</small></button></div>';
+    const R = RR(), d = D().r4, due = dueKeys().length, G = d.g, nq = R.U.reduce((a, u) => a + u.q.length, 0);
+    let h = head('🎓 中学受験 理科', '4〜6年 · ' + R.U.length + '単元 · 一問一答 ' + nq + '問 + 計算 ' + Object.keys(GEN).length + '種 (無限)', 'subj:sci') + radar();
+    h += '<div class="jk-card"><div class="jk-ft">「今日の 問題」と 「TZ チャレンジ」の はんい</div><div class="jk-seg">' + [[4, '4年'], [5, '5年まで'], [6, '6年まで']].map(x => '<button data-gm="' + x[0] + '" class="' + (d.gmax === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>' + nSeg() + '</div>';
+    h += '<div class="jk-two"><button class="jk-tool hot" data-go="rday"><span>📅</span><b>今日の 問題</b><small>苦手 → 低い 分野 → 新しい 問題 の 順</small></button><button class="jk-tool" data-go="rchal"><span>⏱</span><b>TZ チャレンジ</b><small>計算 10問 · 1問 60秒 · 最高 ' + (d.chal || 0) + '点</small></button></div>';
     h += '<div class="jk-two"><button class="jk-tool" data-go="rweak"><span>🔁</span><b>苦手 復習</b><small>' + (due ? due + '問 待って いる' : 'いまは 0問') + '</small></button><button class="jk-tool" data-go="rtips"><span>💡</span><b>理科が 伸びる コツ</b><small>8つの 勉強法</small></button></div>';
+    h += '<div class="jk-seg jk-gseg">' + [4, 5, 6].map(g => '<button data-g="' + g + '" class="' + (G === g ? 'on' : '') + '">' + g + '年<small>' + R.U.filter(u => gr(u) === g).length + '単元</small></button>').join('') + '</div>';
     ['phys', 'chem', 'bio', 'earth'].forEach(f => {
-      const F = R.F[f]; h += '<div class="jk-fh" style="color:' + F[2] + '">' + F[0] + ' ' + F[1] + '</div><div class="jk-units">';
-      R.U.filter(u => u.f === f).forEach(u => { const s = unitStat(u), p = s.ok + s.ng ? Math.round(s.ok / (s.ok + s.ng) * 100) : null; h += '<button class="jk-unit" style="--c:' + F[2] + '" data-go="ru:' + u.id + '"><span>' + u.icon + '</span><b>' + u.name + '</b>' + (u.gen ? '<em>計算</em>' : '') + '<span class="jk-mini"><i style="width:' + (s.mas / s.tot * 100) + '%"></i></span><small>' + (p == null ? 'まだ' : '正答 ' + p + '%') + ' · 覚えた ' + s.mas + '/' + s.tot + '</small></button>'; });
+      const F = R.F[f], L = R.U.filter(u => u.f === f && gr(u) === G); if (!L.length) return;
+      h += '<div class="jk-fh" style="color:' + F[2] + '">' + F[0] + ' ' + F[1] + '</div><div class="jk-units">';
+      L.forEach(u => { const s = unitStat(u), p = s.ok + s.ng ? Math.round(s.ok / (s.ok + s.ng) * 100) : null; h += '<button class="jk-unit" style="--c:' + F[2] + '" data-go="ru:' + u.id + '"><span>' + u.icon + '</span><b>' + u.name + '</b>' + (u.gen ? '<em>計算</em>' : '') + '<span class="jk-mini"><i style="width:' + (s.mas / s.tot * 100) + '%"></i></span><small>' + (p == null ? 'まだ' : '正答 ' + p + '%') + ' · 覚えた ' + s.mas + '/' + s.tot + '</small></button>'; });
       h += '</div>';
     });
-    show(h);
+    show(h, r => {
+      bindN(r);
+      r.querySelectorAll('[data-gm]').forEach(b => b.onclick = () => { snd('click'); d.gmax = +b.dataset.gm; save(); r.querySelectorAll('[data-gm]').forEach(x => x.classList.toggle('on', x === b)); });
+      r.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { snd('click'); d.g = +b.dataset.g; save(); const p = page(), y = p.scrollTop; r4Home(); p.scrollTop = y; });
+    });
   }
   const LAB = { elec: ['circuit', '電気回路'], light: ['lens', '凸レンズ'], moon: ['moon', '月の 満ち欠け'], sun: ['sky', '太陽の 日周運動'], river: ['sedi', '流水と 堆積'], land: ['sedi', '流水と 堆積'], soln: ['neut', '中和と pH'], plant: ['transp', '植物の 蒸散'], water: ['dew', '露点と 湿度'] };
   function r4Unit(id) {
     setArea('science');
     const R = RR(), u = R.U.find(x => x.id === id) || R.U[0], F = R.F[u.f], s = unitStat(u);
     let h = head(u.icon + ' ' + u.name, F[0] + ' ' + F[1] + ' · 覚えた ' + s.mas + '/' + s.tot, 'r4');
-    h += '<div class="jk-card jk-lesson" data-text="' + esc(u.name + '。' + u.pts.join(' ')) + '"><div class="jk-lh"><span class="jk-lv" style="background:' + F[2] + '">要点</span><b>まず ここを 読もう</b>' + sayBtn + '</div><ul class="jk-pts">' + u.pts.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>' + fig(u.fig) + '</div>';
-    h += '<button class="jk-primary" data-go="rq:' + u.id + '">📝 一問一答 (' + u.q.length + '問)</button>';
+    h += '<div class="jk-card jk-lesson" data-text="' + esc(u.name + '。' + u.pts.join(' ')) + '"><div class="jk-lh"><span class="jk-lv" style="background:' + F[2] + '">要点</span><b>まず ここを 読もう</b>' + sayBtn + '</div><ul class="jk-pts">' + u.pts.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>' + (u.fig ? fig(u.fig) : fig56(u.id)) + '</div>';
+    const adv = u.q.filter(q => q[0].indexOf('【応用】') === 0).length;
+    h += nSeg() + '<button class="jk-primary" data-go="rq:' + u.id + '">📝 一問一答 (全 ' + u.q.length + '問 · 苦手と 新しい 問題から)</button>' + (adv ? '<button class="jk-primary alt" data-go="rq:' + u.id + '!">🔥 応用だけ (' + adv + '問)</button>' : '');
     if (u.gen) h += '<button class="jk-primary alt" data-go="rg:' + u.gen + '">🧮 計算 れんしゅう (何回でも 新しい 問題)</button>';
     if (LAB[u.id]) h += '<button class="jk-secondary" id="jkLab">🧪 理科 実験室で ためす: ' + LAB[u.id][1] + '</button>';
-    show(h, () => { const b = $('jkLab'); if (b) b.onclick = () => { snd('click'); Pack.need('lab', () => { SciLab.open(); setTimeout(() => { const c = document.querySelector('#slArea [data-e="' + LAB[u.id][0] + '"]'); if (c) c.click(); }, 60); }); }; });
+    show(h, r => { bindN(r); const b = $('jkLab'); if (b) b.onclick = () => { snd('click'); Pack.need('lab', () => { SciLab.open(); setTimeout(() => { const c = document.querySelector('#slArea [data-e="' + LAB[u.id][0] + '"]'); if (c) c.click(); }, 60); }); }; });
   }
   function r4Items(list) { return list.map(o => { const q = o.u.q[o.i]; return { q: q[0], opts: q[1], exp: q[2], tag: o.u.icon + ' ' + o.u.name, onAns: ok => mark(o.u.id + ':' + o.i, ok) }; }); }
   function r4UnitQuiz(id) {
-    const u = RR().U.find(x => x.id === id);
-    quiz({ title: u.icon + ' ' + u.name, back: 'ru:' + id, items: r4Items(shuffle(u.q.map((q, i) => ({ u: u, i: i })))), again: () => r4UnitQuiz(id) });
+    const hard = /!$/.test(id), uid = id.replace('!', ''), u = RR().U.find(x => x.id === uid);
+    let L = u.q.map((q, i) => ({ u: u, i: i, k: u.id + ':' + i })); if (hard) L = L.filter(o => u.q[o.i][0].indexOf('【応用】') === 0);
+    quiz({ title: u.icon + ' ' + u.name + (hard ? ' 応用' : ''), back: 'ru:' + uid, items: r4Items(shuffle(rank(L, D().r4.rec).slice(0, D().n))), again: () => r4UnitQuiz(id) });
   }
   function r4Daily() {
-    const R = RR(), now = Date.now(), all = []; R.U.forEach(u => u.q.forEach((q, i) => all.push({ u: u, i: i, k: u.id + ':' + i })));
+    const N = D().n === 999 ? 50 : D().n, now = Date.now(), all = []; RR().U.filter(inRange).forEach(u => u.q.forEach((q, i) => all.push({ u: u, i: i, k: u.id + ':' + i })));
     const st = fieldStat(), fv = f => { const s = st[f]; return s[0] + s[1] ? s[0] / (s[0] + s[1]) : 0.5; };
     const due = shuffle(all.filter(o => { const r = rec(o.k); return r && r[1] <= now && r[3] > 0; }));
     const fresh = shuffle(all.filter(o => !rec(o.k))).sort((a, b) => fv(a.u.f) - fv(b.u.f));
     const old = shuffle(all.filter(o => { const r = rec(o.k); return r && r[1] <= now && r[3] === 0; }));
-    const sel = due.slice(0, 5); [fresh, old, shuffle(all)].forEach(L => L.forEach(o => { if (sel.length < 10 && sel.indexOf(o) < 0) sel.push(o); }));
-    quiz({ title: '📅 今日の 10問', back: 'r4', items: r4Items(shuffle(sel)), again: r4Daily });
+    const sel = due.slice(0, N / 2).concat(old.slice(0, Math.round(N / 5))); [fresh, due, old, shuffle(all)].forEach(L => L.forEach(o => { if (sel.length < N && sel.indexOf(o) < 0) sel.push(o); }));
+    quiz({ title: '📅 今日の ' + sel.length + '問', back: 'r4', items: r4Items(shuffle(sel)), again: r4Daily });
+  }
+  // 4教科の ごちゃまぜ 復習: 理科 + 社会 で、復習の 日が 来た 問題 (まちがえた もの 優先)
+  function mixList() {
+    const A = agriList().filter(o => isDue(D().agri.rec, o.k)).map(o => ({ a: o, ng: D().agri.rec[o.k][3] })), B = [];
+    RR().U.forEach(u => u.q.forEach((q, i) => { const k = u.id + ':' + i, r = rec(k); if (r && r[1] <= Date.now()) B.push({ r: { u: u, i: i, k: k }, ng: r[3] }); }));
+    return shuffle(A.concat(B)).sort((x, y) => (y.ng > 0) - (x.ng > 0));
+  }
+  function mixReview() {
+    setArea(''); const L = mixList();
+    if (!L.length) return show(head('🔁 きょうの 復習', '', 'home') + '<div class="jk-card jk-res"><div class="jk-big">✨</div><p>いま 復習する 問題は ありません。<br>解いた 問題は、1日後 → 3日後 → 7日後 → 14日後 に ここへ もどって きます。まちがえた 問題は すぐに 出ます。</p></div><button class="jk-primary" data-go="rday">理科の 今日の 問題へ</button><button class="jk-secondary" data-go="atest">社会の 総合テストへ</button>');
+    quiz({ title: '🔁 きょうの 復習', back: 'home', items: L.slice(0, D().n === 999 ? 50 : D().n).map(o => o.a ? agriItems([o.a], true)[0] : r4Items([o.r])[0]), again: mixReview });
   }
   function r4Weak() {
     const keys = dueKeys(); if (!keys.length) { show(head('🔁 苦手 復習', '', 'r4') + '<div class="jk-card jk-res"><div class="jk-big">✨</div><p>いま 復習する 問題は ありません。<br>まちがえた 問題は 1日後・3日後・7日後に ここに 出てきます。</p></div><button class="jk-primary" data-go="rday">今日の 10問へ</button>'); return; }
-    const U = RR().U, list = shuffle(keys).slice(0, 10).map(k => { const [id, i] = k.split(':'); return { u: U.find(x => x.id === id), i: +i }; });
+    const U = RR().U, list = shuffle(keys).slice(0, D().n === 999 ? 50 : D().n).map(k => { const [id, i] = k.split(':'); return { u: U.find(x => x.id === id), i: +i }; });
     quiz({ title: '🔁 苦手 復習', back: 'r4', items: r4Items(list), again: r4Weak });
   }
   function r4Tips() {
@@ -525,18 +586,19 @@ const Juken = (function () {
       const dm = 340 * s; return { q: dm + 'm はなれた 花火。光が 見えてから 音が 聞こえるまで 約何秒? (秒速340m)', a: s, u: '秒', c: [s * 2, s + 1, Math.max(1, s - 1)], steps: ['時間 = 距離 ÷ 速さ = ' + dm + ' ÷ 340 = ' + s + '秒'] };
     } },
   };
+  if (typeof R56_GEN !== 'undefined') Object.assign(GEN, R56_GEN);
   function genItem(id) {
     const g = GEN[id], p = g.make();
     const opts = p.opts || numOpts(p.a, p.u, p.c);
     return { q: p.q, opts: opts, svg: p.svg, steps: p.steps, tag: '🧮 ' + g.name, onAns: ok => { const r = D().r4.gen[id] || [0, 0]; r[ok ? 0 : 1]++; D().r4.gen[id] = r; } };
   }
   function r4Gen(id) {
-    const items = []; for (let i = 0; i < 10; i++) items.push(genItem(id));
+    const items = []; for (let i = 0; i < Math.min(30, D().n); i++) items.push(genItem(id));
     const u = RR().U.find(x => x.gen === id);
     quiz({ title: '🧮 ' + GEN[id].name + ' 計算 れんしゅう', back: u ? 'ru:' + u.id : 'r4', items: items, again: () => r4Gen(id) });
   }
   function r4Chal() {
-    const ids = Object.keys(GEN), items = []; for (let i = 0; i < 10; i++) items.push(genItem(ids[i % ids.length]));
+    const has = g => RR().U.some(u => u.gen === g && inRange(u)), ids = shuffle(Object.keys(GEN).filter(has)), items = []; for (let i = 0; i < 10; i++) items.push(genItem(ids[i % ids.length]));
     quiz({ title: '⏱ TZ チャレンジ', back: 'r4', sec: 60, items: shuffle(items), again: r4Chal,
       onDone: ok => { const s = ok * 10; if (s > (D().r4.chal || 0)) D().r4.chal = s; },
       resNote: ok => ok * 10 + '点 (最高 ' + Math.max(ok * 10, D().r4.chal || 0) + '点)。計算は 型を 覚えれば 速く なる!' });
@@ -575,6 +637,10 @@ const Juken = (function () {
 
   function open(v) { showPage('pageJuken'); go(v || 'home'); }
   function stop() { stopTalk(); stopTimer(); }
+  function fig56(id) {
+    const f = typeof R56_FIG !== 'undefined' && R56_FIG[id]; if (!f) return '';
+    return f[0] === 'table' ? tableFig(f[1], f[2], f[3]) : fig(Object.assign({ type: f[0] }, f[1]));
+  }
   function stats() { const d = D(); return { agriSeen: Object.keys(d.agri.seen).length, r4: Object.keys(d.r4.rec).length }; }
   try { const pg = page(); if (pg) new MutationObserver(() => { if (!pg.classList.contains('active')) stop(); }).observe(pg, { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
   return { open: open, stop: stop, stats: stats, go: go, _gen: GEN, _items: () => ({ agri: AG(), r4: RR() }) };

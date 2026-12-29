@@ -159,3 +159,11 @@
   .jk-radar svg { width: 80%; }
 }
 @media (max-width: 520px) { .jk-two2 { grid-template-columns: 1fr; } }
+.jk-nseg { align-items: center; margin: 10px 0; }
+.jk-nseg > span { font-size: 12px; font-weight: 700; color: #6a7078; white-space: nowrap; }
+.jk-nseg button { padding: 8px 2px; font-size: 13px; }
+.jk-gseg { margin: 6px 0 12px; }
+.jk-gseg button { font-size: 16px; }
+.jk-gseg small { display: block; font-size: 10.5px; font-weight: 600; opacity: .85; }
+.jk-fig .jk-seg { margin: 0; }
+.jk-subjs + .jk-big { margin-top: 14px; }

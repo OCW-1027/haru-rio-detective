@@ -337,7 +337,11 @@
   ],
   "juken": [
    "data/agri-data.js",
+   "data/agri-more.js",
    "data/rika4-data.js",
+   "data/rika4-more.js",
+   "data/rika56-data.js",
+   "data/rika56-gen.js",
    "engine/juken.js"
   ],
   "world": [
