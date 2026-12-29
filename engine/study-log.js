@@ -15,6 +15,7 @@ const Study = (function () {
     pageNewsBox: 'english', pageS3: 'english', pageGame: 'game', pageFreeQuiz: 'game', pageGate: 'game',
   };
   const NAME = {
+    jp: '国語',
     eiken: '英検道場', kanken: '漢検道場', indian: 'インド式 計算', mathw: '世界の 算数道場', math: '算数', chase: '世界追跡', lab: 'ラボ探偵', weather: 'お天気',
     story: 'メインストーリー', case: '推理 事件', english: '英語', science: '理科・偉人', geo: '世界地理', hist: '歴史', soc: '社会', money: 'お金',
     biz: 'ビジネス', lit: '文学', game: 'ゲーム・クイズ', other: 'その他',
@@ -32,6 +33,7 @@ const Study = (function () {
   function log(area, ok, sub) {
     if (!area) return;
     const c = cell(area); c[0]++; if (ok) c[1]++;
+    if (typeof Coin !== 'undefined') { try { Coin.hit(area, ok); } catch (e) {} }   // 学習コイン (engine/coin.js)
     if (sub) { const L = store(), d = today(); const k = area + ':' + sub; const s = L[d][k] || (L[d][k] = [0, 0, 0]); s[0]++; if (ok) s[1]++; }
     dirty = true; clearTimeout(log._t); log._t = setTimeout(flush, 1500);
   }

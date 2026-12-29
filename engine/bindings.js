@@ -65,6 +65,7 @@ document.getElementById('btnStart').onclick = () => {
 document.getElementById('btnBackTitle').onclick = () => { stopVoice(); Hub.open(); };
 document.getElementById('btnEikenBack').onclick = () => { Eiken.stop(); Hub.open(); };
 document.getElementById('btnWxLabBack').onclick = () => Hub.open();
+document.getElementById('btnPetBack').onclick = () => { try { Pet.stop(); } catch (e) {} Hub.open(); };
 document.getElementById('btnJukenBack').onclick = () => { try { Juken.stop(); } catch (e) {} Hub.open(); };
 document.getElementById('btnSciLabBack').onclick = () => { try { SciLab.stop(); } catch (e) {} Hub.open(); };
 document.getElementById('btnKankenBack').onclick = () => { try { speechSynthesis.cancel(); } catch (e) {} Hub.open(); };

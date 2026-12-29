@@ -26,6 +26,8 @@
    "engine/story.js",
    "engine/audio.js",
    "engine/study-log.js",
+   "engine/coin.js",
+   "engine/pet-art.js",
    "engine/writing.js",
    "engine/learn-features.js",
    "engine/quiz.js",
@@ -360,6 +362,10 @@
    "data/season3-part2.js",
    "data/season3-part2b.js",
    "engine/season3.js"
+  ],
+  "pet": [
+   "data/pet-data.js",
+   "engine/pet.js"
   ]
  },
  "css": [
@@ -392,6 +398,7 @@
   "styles/news-box.css",
   "styles/lesson.css",
   "styles/main-story.css",
-  "styles/season3.css"
+  "styles/season3.css",
+  "styles/pet.css"
  ]
 }

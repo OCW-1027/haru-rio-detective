@@ -94,6 +94,7 @@ const Hub = (function () {
     add({ id: 'wq', cat: 'study', icon: '🌐', name: '世界の 国 クイズ', sub: () => { const s = safe(() => WorldQuiz.stats(), null); return '237の 国・地域と 首都' + (s ? ' · 覚えた ' + s.map + '/' + s.total : ''); }, go: () => WorldQuiz.open() });
     add({ id: 'quiz', cat: 'study', icon: '🧠', name: 'クイズ', sub: () => 'ニュース・熟語 クイズ', go: () => openList('quiz', '🧠 クイズ') });
     // ごほうび
+    add({ id: 'pet', cat: 'fun', img: KORADON, name: 'コラドンと なかまたち', sub: () => '勉強の コインで 精霊を 育てる · 🪙 ' + safe(() => Coin.D().coin, 0), go: () => Pet.open() });
     add({ id: 'game', cat: 'fun', icon: '🎮', name: 'ゲーム', sub: () => 'がんばった ごほうび', go: () => openList('game', '🎮 ゲーム') });
     add({ id: 'badges', cat: 'fun', icon: '🏅', name: 'バッジ 図鑑', sub: () => { const b = safe(() => Badges.status(), []), BS = v2().badges || {}; return b.length ? b.filter(x => x.ok || BS[x.id]).length + '/' + b.length + ' こ 集めた' : 'がんばりの 記録'; }, go: () => Badges.open() });
     // 事件ファイル (表紙 つき)
@@ -106,11 +107,11 @@ const Hub = (function () {
     { id: 'dojo', icon: '🥋', name: '道場', sub: '4教科・英検・漢検・計算・数学', img: SCENE_IMAGES.shrine, col: '#2a7a8a' },
     { id: 'wx', icon: '🌤', name: '気象予報士への 道', sub: '天気図・予報・試験対策', img: 'assets/img/series10-weather/wea_case_images_1.webp', col: '#2a6f9c' },
     { id: 'study', icon: '📚', name: '学習室', sub: '英語・算数・理科社会・クイズ', img: SCENE_IMAGES.schoolGate, col: '#4a7a3a' },
-    { id: 'fun', icon: '🎮', name: 'ごほうび', sub: 'ゲーム・バッジ', img: SCENE_IMAGES.park, col: '#b0602a' },
+    { id: 'fun', icon: '🎮', name: 'ごほうび', sub: '精霊を 育てる・ゲーム・バッジ', img: SCENE_IMAGES.park, col: '#b0602a' },
   ];
 
   // 처음 개편 허브를 열 때: 기존 콘텐츠는 본 것으로, 새로 추가된 것만 NEW
-  const FRESH = ['wxlab', 'kanken', 'juken'];
+  const FRESH = ['wxlab', 'kanken', 'juken', 'pet'];
   const seen = () => {
     const d = v2(); if (!d.hubSeen) d.hubSeen = {};
     if (!d.hubSeenInit) { items().forEach(it => { if (FRESH.indexOf(it.id) < 0) d.hubSeen[it.id] = 1; }); d.hubSeenInit = 1; }
@@ -138,6 +139,13 @@ const Hub = (function () {
 
   function build() { cat ? buildCat(cat) : buildMain(); }
 
+  // コラドンと なかまたち: 今日の 3ミッションと 精霊の ようす
+  function petCard() {
+    const d = Coin.D(), p = d.cur, m = Coin.day(), f = Coin.fruits(), sp = p && ((p.kd !== 'mix' && PetArt.SP[p.kd]) || p.sp), tr = d.trip;
+    const msg = !p ? '精霊の たまごを 育てよう!' : tr ? (tr.n >= tr.need ? '🛬 帰って きたよ! むかえて あげて' : '🧳 おでかけ中 · あと ' + (tr.need - tr.n) + '問で 帰る') : f ? 'ちしきの 実が ' + f + 'こ ある! あげに 行こう' : m.b ? '今日も ありがとう! また あしたね' : 'ミッションを クリアして 実を もらおう';
+    return '<section class="hub-pet"><button class="hub-pet-l" id="hubPet"><span class="hub-pet-a">' + PetArt.draw({ sp: sp || PetArt.SP.kd, st: p ? p.st : 0, form: p && p.st === 4 ? p.form : '', eq: p && p.st >= 2 ? p.eq : {}, mood: p && p.sl ? 'sleep' : 'open' }, 104) + '</span><span class="hub-pet-t"><small>コラドンと なかまたち</small><b>' + (p ? esc(p.nm) : 'たまごが 待って いる') + '</b><em>' + msg + '</em><i>🪙 ' + d.coin + (Coin.streak() ? '　🔥 ' + Coin.streak() + '日' : '') + '</i></span></button><div class="cm">' + Coin.missionHtml() + '</div></section>';
+  }
+
   function buildMain() {
     const root = document.getElementById('hubArea'); if (!root) return;
     const list = cases(), all = items(), S = seen();
@@ -145,10 +153,11 @@ const Hub = (function () {
     const due = safe(() => ReviewEngine.dueCount(), 0);
     let h = hero(solved, total, due);
 
+    h += petCard();
     // きょうの ミッション
     const last = all.find(x => x.id === v2().hubLast) || all.find(x => x.id === 'case_' + State.currentTab);
     const nbs = safe(() => NewsBox.stats(), null);
-    h += '<h2 class="hub-h">🎯 きょうの ミッション</h2><section class="hub-today">';
+    h += '<h2 class="hub-h">📌 つづき・復習・ニュース</h2><section class="hub-today">';
     if (last) h += '<button class="hub-chip" data-it="' + last.id + '">' + ico(last) + '<span><small>つづきから</small><b>' + esc(last.name) + '</b></span></button>';
     if (due) h += '<button class="hub-chip review" id="hubReview"><span class="hub-ico">🔁</span><span><small>コラリンの 復習</small><b>まちがえた 問題 ' + due + '問</b></span></button>';
     if (!nbs || !nbs.today) h += '<button class="hub-chip news" data-it="newsbox"><span class="hub-ico">📰</span><span><small>今日の 英語ニュース</small><b>まだ 読んで いないよ</b></span></button>';
@@ -177,6 +186,7 @@ const Hub = (function () {
     root.querySelectorAll('[data-it]').forEach(b => b.onclick = () => launch(all.find(x => x.id === b.dataset.it), null));
     root.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { sfx('click'); keepPos(); cat = b.dataset.cat; buildCat(cat); setPos(0); });
     const on = (id, f) => { const e = document.getElementById(id); if (e) e.onclick = () => { sfx('click'); keepPos(); f(); }; };
+    on('hubPet', () => Pet.open()); safe(() => Coin.bindMissions(root));
     on('hubStory', () => MainStory.open(1));
     on('hubStory2', () => MainStory.open(2));
     on('hubStory3', () => Season3.open());

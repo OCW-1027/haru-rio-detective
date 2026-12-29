@@ -808,6 +808,7 @@ const Eiken = (function () {
     const rr = r1 + r23, pr = Math.round(rr * 100 / rTotal), pl = Math.round(lc * 100 / lTotal);
     const e = data(); e.mock = e.mock || []; e.mock.push({ lv: mk.level, n: mk.no || 0, d: today(), r: [rr, rTotal], l: [lc, lTotal], s: ps }); save();
     if (typeof Study !== 'undefined') { for (let i = 0; i < rTotal; i++) Study.log('eiken', i < rr, 'mockR'); for (let i = 0; i < lTotal; i++) Study.log('eiken', i < lc, 'mockL'); }
+    try { Coin.add(30); } catch (er) {}
     const judge = p => p >= 75 ? '🟢 合格圏' : p >= 60 ? '🟡 あと少し' : '🔴 要復習';
     let h = header('⏱ 模擬試験 ・ 結果', (mk.level === 'p1' ? '準1級' : '2級') + (mk.no ? ' 第' + mk.no + '回' : ' ランダム') + ' ・ 筆記 ' + (mk.rmin || 0) + '分', mk.wasCbt ? 'cbt' : 'mock');
     h += '<div class="ek-box"><div class="ek-mres"><div><b>' + rr + '</b> / ' + rTotal + '<span>リーディング ' + pr + '% ' + judge(pr) + '</span></div><div><b>' + lc + '</b> / ' + lTotal + '<span>リスニング ' + pl + '% ' + judge(pl) + '</span></div></div>';

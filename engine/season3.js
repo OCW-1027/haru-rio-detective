@@ -259,7 +259,7 @@ const Season3 = (function () {
     ok += Math.max(0, 3 - miss); n += 3; const p = ok / n, st = p >= 0.9 ? 3 : p >= 0.7 ? 2 : 1, old = d.done[id], first = !old;
     if (!old || p > old[0] / old[1]) d.done[id] = [ok, n, st];
     c.words.forEach(w => { const k = w.split('|')[0]; if (!d.w[k]) d.w[k] = [0, 0, 0, 0]; }); save();
-    if (first) { try { if (typeof triggerConfetti === 'function') triggerConfetti(); } catch (e) {} }
+    if (first) { try { Coin.add(50); } catch (e) {} try { if (typeof triggerConfetti === 'function') triggerConfetti(); } catch (e) {} }
     const L = PT(partOf(c)), i = L.indexOf(c), nx = L[i + 1];
     let h = head('Case closed') + '<div class="s3-res"><div class="s3-big">' + stars(st) + '</div><b>' + ok + ' / ' + n + ' points</b><p>' + esc(c.title) + '</p></div>';
     h += '<div class="s3-card' + (c.part ? ' brass' : '') + '"><span>' + (i + 1) + '</span><p><b>' + c.card[0] + '</b>' + esc(c.card.slice(1)) + '</p><small>' + (c.part ? 'Brass plate' : 'Silver card') + '</small></div><div class="ms-boxw"><div class="ms-lesson">💡 Detective\'s lesson<br><b>' + esc(c.lesson) + '</b></div></div>';

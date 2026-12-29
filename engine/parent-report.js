@@ -102,6 +102,14 @@ const ParentReport = (function () {
     return out;
   }
 
+  // ---- 毎日の ミッション (コラドンと なかまたち) ----
+  function petBlock() {
+    const d = Coin.D(), ds = []; for (let i = span - 1; i >= 0; i--) { const k = Study.today(new Date(Date.now() - i * 864e5)); ds.push([k, d.days[k]]); }
+    const done = ds.reduce((a, x) => a + (x[1] ? x[1].m.filter(m => m[3]).length : 0), 0), earn = ds.reduce((a, x) => a + (x[1] ? x[1].e : 0), 0), full = ds.filter(x => x[1] && x[1].b).length;
+    if (!earn) return '';
+    return '<section class="pr-card"><h3>🎯 毎日の ミッション (コラドンと なかまたち)</h3><div class="pr-kv"><span>クリア <b>' + done + '</b> / ' + span * 3 + '</span><span>3つ 全部 クリアした 日 <b>' + full + '</b>日</span><span>かせいだ コイン <b>' + earn + '</b></span><span>つづけて <b>' + Coin.streak() + '</b>日</span></div>' + (span === 7 ? '<table class="pr-tbl"><tbody>' + ds.map(x => '<tr><th>' + (+x[0].slice(5, 7)) + '/' + (+x[0].slice(8)) + '</th><td>' + (x[1] ? x[1].m.map(m => (m[3] ? '✅' : '▫️') + ' ' + esc(Coin.title(m)) + (m[3] ? '' : ' (' + m[2] + ')')).join('　') : '—') + '</td></tr>').join('') + '</tbody></table>' : '') + '</section>';
+  }
+
   function render() {
     const S = Study.summary(span), S7 = span === 7 ? S : Study.summary(7);
     const tot = S.days.reduce((a, d) => [a[0] + d.total[0], a[1] + d.total[1], a[2] + d.total[2]], [0, 0, 0]);
@@ -111,6 +119,7 @@ const ParentReport = (function () {
     h += '<section class="pr-card"><h3>📊 日ごとの 学習時間 (分)</h3>' + daysChart(S.days) + '</section>';
     const areas = Object.keys(S.sum).sort((a, b) => S.sum[b][2] - S.sum[a][2] || S.sum[b][0] - S.sum[a][0]);
     h += '<section class="pr-card"><h3>📚 分野別</h3>' + (areas.length ? '<table class="pr-tbl pr-areas"><thead><tr><th>分野</th><th>時間</th><th>問題</th><th>正答率</th></tr></thead><tbody>' + areas.map(a => { const v = S.sum[a], p = pct(v[1], v[0]); return '<tr><th>' + esc(Study.NAME[a] || a) + '</th><td>' + fmtMin(v[2]) + '</td><td>' + v[0] + '</td><td class="' + tone(p) + '">' + (p == null ? '—' : p + '%') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="pr-empty">この 期間の 記録は まだ ありません。</p>') + '</section>';
+    try { h += petBlock(); } catch (e) {}
     h += '<section class="pr-card"><h3>💡 おすすめ</h3><ul class="pr-tips">' + tips(S7.sum, S7.days).map(t => '<li>' + esc(t) + '</li>').join('') + '</ul></section>';
     h += '<section class="pr-card"><h3>🇬🇧 英検道場 (これまでの 合計)</h3>' + eikenBlock() + '</section>';
     try { const wb = typeof WxLab !== 'undefined' && WxLab.report(); if (wb) h += '<section class="pr-card"><h3>🗺️ 天気図 実技道場</h3>' + wb + '</section>'; } catch (e) {}

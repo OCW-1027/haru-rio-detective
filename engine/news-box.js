@@ -73,7 +73,7 @@ const NewsBox = (function () {
     $('nbArea').innerHTML = h; $('pageNewsBox').scrollTop = 0;
 
     const op = $('nbOpen'); if (op) op.onclick = () => { sfx('click'); };
-    const cl = $('nbClaim'); if (cl) cl.onclick = () => { const d = data(); if (d.tok[ymd()]) return; d.tok[ymd()] = 1; State.gameTokens = (State.gameTokens || 0) + 1; save(); sfx('correct'); menu();
+    const cl = $('nbClaim'); if (cl) cl.onclick = () => { const d = data(); if (d.tok[ymd()]) return; d.tok[ymd()] = 1; try { Coin.add(10); } catch (e) {} State.gameTokens = (State.gameTokens || 0) + 1; save(); sfx('correct'); menu();
       const t = document.createElement('div'); t.className = 'nb-toast'; t.textContent = '🎮 ゲームトークン +1 (いま ' + State.gameTokens + '個)'; document.body.appendChild(t); setTimeout(() => t.remove(), 2400); };
     $('nbArea').querySelectorAll('[data-say]').forEach(b => b.onclick = () => sayEn(W[+b.dataset.say].en));
     const q1 = $('nbQuiz'); if (q1) q1.onclick = () => { sfx('click'); start(false); };

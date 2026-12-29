@@ -28,6 +28,7 @@ const Juken = (function () {
 
   // ───── 画面の 切りかえ (← は 1つ 前へ、一覧に もどったら 見ていた 位置へ) ─────
   const SCR = {}; let cur = 'home';
+  let fixed = false;
   const EXTRA = {};   // juken-plus.js が 足す 画面
   const LIST = { home: 1, 'subj:jp': 1, 'subj:math': 1, 'subj:soc': 1, 'subj:sci': 1, agri: 1, r4: 1 };
   function go(v) {
@@ -264,9 +265,11 @@ const Juken = (function () {
         const ok = k === 0;
         r.querySelectorAll('.jk-opt').forEach(b => { b.disabled = true; if (+b.dataset.k === 0) b.classList.add('ok'); else if (+b.dataset.k === k) b.classList.add('ng'); });
         r.querySelectorAll('.jk-pad button').forEach(b => { b.disabled = true; });
+        setArea({ math: 'math', soc: 'soc', jp: 'jp', sci: 'science' }[catOf(it)]);   // 学習記録と コインは 問題ごとの 教科で
         snd(ok ? 'correct' : 'wrong');
         if (ok) Z.ok++; else Z.wrong.push(it);
-        if (it.onAns) it.onAns(ok); tally(it, ok);
+        fixed = false; if (it.onAns) it.onAns(ok); tally(it, ok);
+        if (ok && (fixed || cfg.rv)) Coin.review(fixed);
         // まちがいの 理由が 分かる 答え → 教える。同じ 型を 数字を かえて もう一度 (1回だけ)
         const val = typed != null ? typed : k > 0 ? parseFloat(it.opts[k]) : null, dg = !ok && it.diag && val != null ? it.diag.find(w => Math.abs(w[0] - val) < 1e-6) : null;
         let more = '';
@@ -305,7 +308,7 @@ const Juken = (function () {
   function bindWhy(root, it) {
     root.querySelectorAll('[data-w]').forEach(b => b.onclick = () => {
       snd('click'); const L = D().why, last = L[L.length - 1], t = Date.now(), e = { t: t, w: b.dataset.w, c: catOf(it), g: String(it.tag || '').replace(/^🔂[^·]*· /, '').slice(0, 30), q: String(it.q).slice(0, 90), a: String(it.opts ? it.opts[0] : '') };
-      if (last && last.q === e.q && t - last.t < 6e5) L[L.length - 1] = e; else L.push(e);
+      if (last && last.q === e.q && t - last.t < 6e5) L[L.length - 1] = e; else { L.push(e); Coin.add(1); }
       if (L.length > 300) L.splice(0, L.length - 300);
       root.querySelectorAll('[data-w]').forEach(x => x.classList.toggle('on', x === b)); save();
     });
@@ -371,7 +374,7 @@ const Juken = (function () {
   function agriWeak() {
     const R = D().agri.rec, L = agriList().filter(o => isDue(R, o.k) && R[o.k][3] > 0);
     if (!L.length) return show(head('🔁 苦手 復習 (農林水産業)', '', 'agri') + '<div class="jk-card jk-res"><div class="jk-big">✨</div><p>いま 復習する 問題は ありません。</p></div><button class="jk-primary" data-go="atest">総合テストへ</button>');
-    quiz({ title: '🔁 苦手 復習 (農林水産業)', back: 'agri', items: agriItems(shuffle(L).slice(0, D().n), true), again: agriWeak });
+    quiz({ title: '🔁 苦手 復習 (農林水産業)', rv: 1, back: 'agri', items: agriItems(shuffle(L).slice(0, D().n), true), again: agriWeak });
   }
   // グラフを 読む 問題 (章の グラフから 自動で 作る → 何回でも 新しい)
   function graphItem() {
@@ -437,6 +440,7 @@ const Juken = (function () {
   function rec(k) { return D().r4.rec[k]; }
   function mark(k, ok, tbl) {
     const R = tbl || D().r4.rec, r = R[k] || [0, 0, 0, 0];   // [box, due, ok, ng]
+    fixed = ok && r[3] > 0 && r[0] < 3 && r[1] <= Date.now();   // 前に まちがえた 問題を 直せた → コイン・復習ミッション
     if (ok) { r[0] = Math.min(r[0] + 1, BOX.length - 1); r[1] = dueIn(BOX[r[0]]); r[2]++; }
     else { r[0] = 0; r[1] = Date.now(); r[3]++; }
     R[k] = r;
@@ -524,12 +528,12 @@ const Juken = (function () {
   function mixReview() {
     setArea(''); const L = mixList();
     if (!L.length) return show(head('🔁 きょうの 復習', '', 'home') + '<div class="jk-card jk-res"><div class="jk-big">✨</div><p>いま 復習する 問題は ありません。<br>解いた 問題は、1日後 → 3日後 → 7日後 → 14日後 に ここへ もどって きます。まちがえた 問題は すぐに 出ます。</p></div><button class="jk-primary" data-go="rday">理科の 今日の 問題へ</button><button class="jk-secondary" data-go="atest">社会の 総合テストへ</button>');
-    quiz({ title: '🔁 きょうの 復習', back: 'home', items: L.slice(0, D().n === 999 ? 50 : D().n).map(o => o.x ? o.x() : o.a ? agriItems([o.a], true)[0] : r4Items([o.r])[0]), again: mixReview });
+    quiz({ title: '🔁 きょうの 復習', rv: 1, back: 'home', items: L.slice(0, D().n === 999 ? 50 : D().n).map(o => o.x ? o.x() : o.a ? agriItems([o.a], true)[0] : r4Items([o.r])[0]), again: mixReview });
   }
   function r4Weak() {
     const keys = dueKeys(); if (!keys.length) { show(head('🔁 苦手 復習', '', 'r4') + '<div class="jk-card jk-res"><div class="jk-big">✨</div><p>いま 復習する 問題は ありません。<br>まちがえた 問題は 1日後・3日後・7日後に ここに 出てきます。</p></div><button class="jk-primary" data-go="rday">今日の 10問へ</button>'); return; }
     const U = RR().U, list = shuffle(keys).slice(0, D().n === 999 ? 50 : D().n).map(k => { const [id, i] = k.split(':'); return { u: U.find(x => x.id === id), i: +i }; });
-    quiz({ title: '🔁 苦手 復習', back: 'r4', items: r4Items(list), again: r4Weak });
+    quiz({ title: '🔁 苦手 復習', rv: 1, back: 'r4', items: r4Items(list), again: r4Weak });
   }
   function r4Tips() {
     setArea('science');
@@ -682,7 +686,7 @@ const Juken = (function () {
   }
   function stats() { const d = D(); return { agriSeen: Object.keys(d.agri.seen).length, r4: Object.keys(d.r4.rec).length }; }
   try { const pg = page(); if (pg) new MutationObserver(() => { if (!pg.classList.contains('active')) stop(); }).observe(pg, { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
-  return { open: open, stop: stop, stats: stats, go: go, _gen: GEN, _last: () => QZ && QZ.cfg.items[QZ.i], _items: () => ({ agri: AG(), r4: RR() }),
+  return { open: open, stop: stop, stats: stats, go: go, _gen: GEN, _last: () => QZ && QZ.cfg.items[QZ.i], _due: () => mixList().length, _items: () => ({ agri: AG(), r4: RR() }),
     // juken-plus.js 用
     api: { D: D, save: save, snd: snd, esc: esc, pick: pick, rnd: rnd, shuffle: shuffle, show: show, head: head, setArea: setArea, bind: bind, quiz: quiz, go: go, nSeg: nSeg, bindN: bindN, numOpts: numOpts, mark: mark, fig: fig, figWrap: figWrap, tableFig: tableFig, talk: talk, sayBtn: sayBtn, EXTRA: EXTRA, LIST: LIST, SUBJ: SUBJ, EXT: EXT, WHY: WHY, page: page, $: $, rank: rank, whyHtml: whyHtml, bindWhy: bindWhy, tally: tally } };
 })();

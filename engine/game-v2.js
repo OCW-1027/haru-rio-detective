@@ -125,7 +125,7 @@ const ReviewEngine = (function () {
           ov.querySelectorAll('.sci-puzzle-opt').forEach(o => { o.classList.add('answered'); if (parseInt(o.dataset.i) === pz.answer) o.classList.add('correct'); });
           if (!ok) el.classList.add('wrong');
           try { sfx(ok ? 'unlock' : 'wrong'); } catch (e) {}
-          if (ok) okN++;
+          if (ok) { okN++; try { Coin.add(1); Coin.review(true); } catch (e) {} }
           answer(r, ok);
           ov.querySelector('#v2RvFb').innerHTML = '<div class="sci-feedback ' + (ok ? 'ok' : 'ng') + '"><div class="sci-feedback-h ' + (ok ? 'ok' : 'ng') + '">' +
             (ok ? '🎉 正解!' : '✗ ざんねん…') + '</div><div class="sci-feedback-text">' + escapeHtml(pz.explanation || '') + '</div></div>' +

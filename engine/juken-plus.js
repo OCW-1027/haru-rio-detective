@@ -85,7 +85,7 @@
   function weak(id) {
     const L = shuffle(due(id)).slice(0, num());
     if (!L.length) return show(head('🔁 苦手 復習', '', 'c:' + id) + '<div class="jk-card jk-res"><div class="jk-big">✨</div><p>いま 復習する ものは ありません。<br>まちがえた 問題は 1日後・3日後・7日後に もどって きます。</p></div><button class="jk-primary" data-go="cday:' + id + '">今日の 問題へ</button>');
-    quiz({ title: '🔁 苦手 復習', back: 'c:' + id, items: L.map(o => item(id, o)), again: () => weak(id) });
+    quiz({ title: '🔁 苦手 復習', rv: 1, back: 'c:' + id, items: L.map(o => item(id, o)), again: () => weak(id) });
   }
   // 実力しんだん: はんいの 全単元から 出して、低い 単元を 見つける
   function diag(id) {
@@ -136,7 +136,7 @@
   function careful() {
     setArea('jp'); const G = KOKUGO.C, s = S('kk'), it = []; let run = 0; const n = Math.min(20, num()), ks = shuffle(Object.keys(G));
     for (let i = 0; i < n; i++) { const m = G[ks[i % ks.length]](), f = ks[i % ks.length]; it.push({ q: m.q, opts: m.opts, svg: m.svg, exp: m.exp, diag: null, tag: '👀 うっかり チェック', cat: 'jp', re: () => { const x = G[f](); return { q: x.q, opts: x.opts, svg: x.svg, exp: x.exp, tag: '👀 うっかり チェック', cat: 'jp' }; }, onAns: ok => { run = ok ? run + 1 : 0; if (run > (s.kc || 0)) s.kc = run; } }); }
-    quiz({ title: '👀 うっかり チェック', back: 'c:kk', items: it, again: careful, resNote: ok => '最高 ' + (s.kc || 0) + '問 連続。まちがえた ときは「問題文の どの ことばを 見のがしたか」を 声に 出して 言おう。' });
+    quiz({ title: '👀 うっかり チェック', rv: 1, back: 'c:kk', items: it, again: careful, resNote: ok => '最高 ' + (s.kc || 0) + '問 連続。まちがえた ときは「問題文の どの ことばを 見のがしたか」を 声に 出して 言おう。' });
   }
   function yList() {
     setArea('jp'); const rd = S('kk').rd || {};
