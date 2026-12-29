@@ -66,6 +66,7 @@ const Hub = (function () {
     add({ id: 'world', cat: 'mission', grp: 'シーズン1', img: KORADON, name: 'コラドン航空 世界追跡', sub: () => '怪盗を 追って 世界を 飛ぼう · 解決 ' + cnt(safe(() => v2().world.cleared)) + '/6', go: () => WorldChase.open() });
     add({ id: 'lab', cat: 'mission', grp: 'シーズン1', icon: '🧪', name: 'ラボ探偵', sub: () => '実験で トリックを 見ぬけ · 解決 ' + cnt(safe(() => v2().lab.cleared)) + '/' + (typeof LabDetective !== 'undefined' ? LabDetective._cases.length : 5), go: () => LabDetective.open() });
     // 道場
+    add({ id: 'juken', cat: 'dojo', icon: '📚', name: '4教科 道場 (国・算・社・理)', sub: () => '🆕 社会「日本の 農林水産業」・理科「中学受験 4年」 · 教科ごとに まとめて', go: () => Juken.open() });
     add({ id: 'eiken', cat: 'dojo', icon: '🥋', name: '英検道場', sub: () => '2級・準1級 単語・リスニング・作文・模試50回', go: () => Eiken.open() });
     add({ id: 'kanken', cat: 'dojo', icon: '🈴', name: '漢検道場', sub: () => { const k = safe(() => Kanken.stats(), null); return k && k.solved ? k.name + ' 覚えた ' + k.mastered + '/' + k.total + '字' + (k.best != null ? ' · 模試 ' + k.best + '点' : '') : '10級〜1級 · 書き順・手書き・本番形式'; }, go: () => Kanken.open() });
     add({ id: 'indian', cat: 'dojo', icon: '🇮🇳', name: 'インド式 計算道場', sub: () => { const d = safe(() => v2().indian.t, {}) || {}; const n = typeof IM !== 'undefined' ? IM.T.length : 26; return n + 'の ワザ · ★ ' + Object.keys(d).reduce((a, k) => a + (d[k].stars || 0), 0) + '/' + n * 3; }, go: () => IndianMath.open() });
@@ -94,14 +95,14 @@ const Hub = (function () {
   const CATS = [
     { id: 'mission', icon: '🔍', name: '探偵ミッション', sub: '推理で 解く 冒険', img: SCENE_IMAGES.nightStreet, col: '#7a4fa0' },
     { id: 'cases', icon: '🗂', name: '事件ファイル', sub: '11の シリーズ', img: SCENE_IMAGES.museum, col: '#8a5a2a' },
-    { id: 'dojo', icon: '🥋', name: '道場', sub: '英検・漢検・計算・数学', img: SCENE_IMAGES.shrine, col: '#2a7a8a' },
+    { id: 'dojo', icon: '🥋', name: '道場', sub: '4教科・英検・漢検・計算・数学', img: SCENE_IMAGES.shrine, col: '#2a7a8a' },
     { id: 'wx', icon: '🌤', name: '気象予報士への 道', sub: '天気図・予報・試験対策', img: 'assets/img/series10-weather/wea_case_images_1.webp', col: '#2a6f9c' },
     { id: 'study', icon: '📚', name: '学習室', sub: '英語・算数・理科社会・クイズ', img: SCENE_IMAGES.schoolGate, col: '#4a7a3a' },
     { id: 'fun', icon: '🎮', name: 'ごほうび', sub: 'ゲーム・バッジ', img: SCENE_IMAGES.park, col: '#b0602a' },
   ];
 
   // 처음 개편 허브를 열 때: 기존 콘텐츠는 본 것으로, 새로 추가된 것만 NEW
-  const FRESH = ['wxlab', 'kanken'];
+  const FRESH = ['wxlab', 'kanken', 'juken'];
   const seen = () => {
     const d = v2(); if (!d.hubSeen) d.hubSeen = {};
     if (!d.hubSeenInit) { items().forEach(it => { if (FRESH.indexOf(it.id) < 0) d.hubSeen[it.id] = 1; }); d.hubSeenInit = 1; }

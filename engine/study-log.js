@@ -25,7 +25,7 @@ const Study = (function () {
 
   function today(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function store() { if (!State.v2) State.v2 = {}; return State.v2.log || (State.v2.log = {}); }
-  function curArea() { const p = document.querySelector('.page.active'); return (p && AREA[p.id]) || null; }
+  function curArea() { const p = document.querySelector('.page.active'); return (p && ((p.dataset && p.dataset.area) || AREA[p.id])) || null; }   // 4教科 道場は 画面ごとに data-area (soc / science)
   function cell(area) { const L = store(), d = today(); const day = L[d] || (L[d] = {}); return day[area] || (day[area] = [0, 0, 0]); }
   function prune() { const L = store(), cut = today(new Date(Date.now() - KEEP_DAYS * 864e5)); Object.keys(L).forEach(k => { if (k < cut) delete L[k]; }); }
   function flush() { if (!dirty) return; dirty = false; try { saveState(); } catch (e) {} }

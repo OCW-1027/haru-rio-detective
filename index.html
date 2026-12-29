@@ -37,6 +37,7 @@
 <link rel="stylesheet" href="styles/kanken.css">
 <link rel="stylesheet" href="styles/wxlab.css">
 <link rel="stylesheet" href="styles/scilab.css">
+<link rel="stylesheet" href="styles/juken.css">
 <link rel="stylesheet" href="styles/world.css">
 <link rel="stylesheet" href="styles/weather-ch.css">
 <link rel="stylesheet" href="styles/lab.css">
@@ -79,6 +80,12 @@
   <div class="page wxlab-page" id="pageWxLab">
     <button class="back-btn wl-exit" id="btnWxLabBack">← 事務所</button>
     <div class="wl-wrap" id="wlArea"></div>
+  </div>
+
+  <!-- 4教科 道場 -->
+  <div class="page juken-page" id="pageJuken">
+    <button class="back-btn jk-exit" id="btnJukenBack">← 事務所</button>
+    <div class="jk-wrap" id="jkArea"></div>
   </div>
 
   <!-- 理科 実験室 -->
@@ -823,6 +830,9 @@
 <script src="data/wx-gakka.js"></script>
 <script src="engine/wxlab.js"></script>
 <script src="engine/scilab.js"></script>
+<script src="data/agri-data.js"></script>
+<script src="data/rika4-data.js"></script>
+<script src="engine/juken.js"></script>
 <script src="engine/lab.js"></script>
 <script src="data/indian-math.js"></script>
 <script src="engine/indian-math.js"></script>
