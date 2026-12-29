@@ -78,6 +78,7 @@ document.getElementById('btnWQBack').onclick = () => { Hub.open(); };
 document.getElementById('btnNBBack').onclick = () => { Hub.open(); };
 document.getElementById('btnMwBack').onclick = () => { MathWorld.stop(); Hub.open(); };
 document.getElementById('btnStoryBack').onclick = () => { MainStory.stop(); Hub.open(); };
+document.getElementById('btnS3Back').onclick = () => { try { Season3.stop(); } catch (e) {} Hub.open(); };
 document.getElementById('btnHubBack').onclick = () => { stopVoice(); showPage('pageTitle'); };
 document.getElementById('btnBackSelect1').onclick = () => { stopVoice(); buildChapterGrid(); showPage('pageSelect'); };
 document.getElementById('btnBackSelect2').onclick = () => { stopVoice(); buildChapterGrid(); showPage('pageSelect'); };

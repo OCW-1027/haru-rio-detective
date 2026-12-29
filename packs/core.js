@@ -28087,7 +28087,7 @@ const Pack = (function () {
     Eiken: ['eiken', () => Eiken], Kanken: ['kanken', () => Kanken],
     MathWorld: ['learn', () => MathWorld], IndianMath: ['learn', () => IndianMath], WorldQuiz: ['learn', () => WorldQuiz],
     WxLab: ['lab', () => WxLab], WeatherChallenge: ['lab', () => WeatherChallenge], SciLab: ['lab', () => SciLab], LabDetective: ['lab', () => LabDetective],
-    Juken: ['juken', () => Juken], WorldChase: ['world', () => WorldChase],
+    Juken: ['juken', () => Juken], WorldChase: ['world', () => WorldChase], Season3: ['s3', () => Season3],
   };
   const names = p => (p === 'all' ? Object.keys(URLS).filter(k => k !== 'core' && k !== 'css') : [].concat(p));
   const ready = p => names(p).every(k => st[k] === true);
@@ -30040,7 +30040,7 @@ const Study = (function () {
     pageEng: 'english', pageWriting: 'english', pageGrammar: 'english', pageComposition: 'english', pagePhraseDict: 'english', pageDaily: 'english', pageNews: 'english', pageCompound: 'english',
     pageScience: 'science', pageScienceList: 'science', pageScientists: 'science', pageScientistsLearn: 'science',
     pageWorld: 'geo', pageWQ: 'geo', pageJapanTrip: 'geo', pageHist: 'hist', pageTimeTravel: 'hist', pageSoc: 'soc', pageNews2: 'soc', pageJustice: 'soc', pageMon: 'money', pageBiz: 'biz', pageLit: 'lit',
-    pageNewsBox: 'english', pageGame: 'game', pageFreeQuiz: 'game', pageGate: 'game',
+    pageNewsBox: 'english', pageS3: 'english', pageGame: 'game', pageFreeQuiz: 'game', pageGate: 'game',
   };
   const NAME = {
     eiken: '英検道場', kanken: '漢検道場', indian: 'インド式 計算', mathw: '世界の 算数道場', math: '算数', chase: '世界追跡', lab: 'ラボ探偵', weather: 'お天気',
@@ -37850,8 +37850,8 @@ const MainStory = (function () {
   };
   function prog2(f) { const c = COND2[f.id](); return Math.min(1, Math.max(...c.map(x => x[0] / x[1]))); }
   const got2N = () => Object.keys(d2().got).length;
-  function seasonTabs(n) { return '<div class="ms-seasons"><button class="ms-season' + (n === 1 ? ' on' : '') + '" data-season="1">シーズン1 知のカケラ</button><button class="ms-season' + (n === 2 ? ' on' : '') + '" data-season="2">🌸 シーズン2 白紙のページ</button></div>'; }
-  function bindSeasons() { area().querySelectorAll('[data-season]').forEach(b => b.onclick = () => { sfx('click'); season = +b.dataset.season; map(); }); }
+  function seasonTabs(n) { return '<div class="ms-seasons"><button class="ms-season' + (n === 1 ? ' on' : '') + '" data-season="1">シーズン1 知のカケラ</button><button class="ms-season' + (n === 2 ? ' on' : '') + '" data-season="2">🌸 シーズン2 白紙のページ</button><button class="ms-season" data-season="3">🌍 Season 3 (English)</button></div>'; }
+  function bindSeasons() { area().querySelectorAll('[data-season]').forEach(b => b.onclick = () => { sfx('click'); if (b.dataset.season === '3') { stop(); return Season3.open(); } season = +b.dataset.season; map(); }); }
   function mapS2(flash) {
     stop();
     const D = d2(), F = MAIN_STORY.s2.frags, n = got2N();
@@ -38121,6 +38121,9 @@ const Badges = (function () {
     ['s2news', '📰', 'ファクトチェッカー', 'ニュース探偵の 6事件を すべて 解決', () => n((v2().news || {}).cleared), 6, '探偵'],
     ['s2court', '⚖', '名裁判官', 'こども裁判所の 5事件を すべて 解決', () => n((v2().court || {}).cleared), 5, '探偵'],
     ['boss2', '🤝', 'シロの 友だち', 'シーズン2の 最終決戦で ブランクと なかなおり', () => (((v2().story || {}).s2 || {}).boss || {}).won ? 1 : 0, 1, '探偵'],
+    ['s3one', '🌍', 'First Case in English', 'Season 3 で 英語の 事件を 1つ 解決', () => n((v2().s3 || {}).done), 1, '英語'],
+    ['s3six', '🕰', 'World Detective', 'Season 3 の 6都市の 事件を すべて 解決', () => n((v2().s3 || {}).done), 6, '英語'],
+    ['s3echo', '🌀', 'Good Listener', 'Season 3 の 最終決戦で エコーと 友だちに なる', () => ((v2().s3 || {}).fin || {}).won ? 1 : 0, 1, '英語'],
     ['mini6', '🎮', 'ミニゲーム 全制覇', '学習ミニゲーム 6種 すべてで 目標点を こえる', () => safe(() => MiniLearn.GAMES.filter(g => ((State.gameStats || {})['ml_' + g.id] || {}).best >= g.target).length), 6, '学習'],
     ['ek100', '🔤', '単語 100', '英検 単語を 100語 覚える (2級・準1級 合計)', () => vocab('g2') + vocab('p1'), 100, '英語'],
     ['ek500', '📖', '単語 500', '英検 単語を 500語 覚える', () => vocab('g2') + vocab('p1'), 500, '英語'],
@@ -38352,6 +38355,8 @@ const Hub = (function () {
     h += '<h2 class="hub-h">📖 メインストーリー</h2><section class="hub-stories">';
     h += '<button class="hub-story" id="hubStory"><span class="hub-story-k">シーズン1</span><b>知のカケラ</b><small class="hub-story-t">怪盗ブランクを 追え</small><span class="hub-story-bar"><span style="width:' + (sg / 12 * 100) + '%"></span></span><small>カケラ ' + sg + ' / 12</small></button>';
     h += '<button class="hub-story s2" id="hubStory2"><span class="hub-story-k">シーズン2</span><b>白紙の ページ</b><small class="hub-story-t">怪盗ブランクの 正体</small><span class="hub-story-bar"><span style="width:' + (s2g / 6 * 100) + '%"></span></span><small>真実の カケラ ' + s2g + ' / 6</small></button>';
+    const s3 = v2().s3 || {}, s3n = cnt(s3.done);
+    h += '<button class="hub-story s3 no-furi" id="hubStory3"><span class="hub-story-k">Season 3 · All in English' + (s3.seen ? '' : ' 🆕') + '</span><b>The Missing Word</b><small class="hub-story-t">Six cities. Six cases. One stolen word at a time.</small><span class="hub-story-bar"><span style="width:' + (s3n / 6 * 100) + '%"></span></span><small>Cases solved ' + s3n + ' / 6' + ((s3.fin || {}).won ? ' · 🏆 Completed' : '') + '</small></button>';
     h += '</section>';
 
     // カテゴリ: 見出し (タップで くわしい 画面) + 中身を すべて ボタンで 表示
@@ -38369,6 +38374,7 @@ const Hub = (function () {
     const on = (id, f) => { const e = document.getElementById(id); if (e) e.onclick = () => { sfx('click'); keepPos(); f(); }; };
     on('hubStory', () => MainStory.open(1));
     on('hubStory2', () => MainStory.open(2));
+    on('hubStory3', () => Season3.open());
     on('hubParent', () => ParentReport.open());
     on('hubReview', () => ReviewEngine.open(null, build));
     const hfu = document.getElementById('hubFuri');
@@ -38502,6 +38508,7 @@ document.getElementById('btnWQBack').onclick = () => { Hub.open(); };
 document.getElementById('btnNBBack').onclick = () => { Hub.open(); };
 document.getElementById('btnMwBack').onclick = () => { MathWorld.stop(); Hub.open(); };
 document.getElementById('btnStoryBack').onclick = () => { MainStory.stop(); Hub.open(); };
+document.getElementById('btnS3Back').onclick = () => { try { Season3.stop(); } catch (e) {} Hub.open(); };
 document.getElementById('btnHubBack').onclick = () => { stopVoice(); showPage('pageTitle'); };
 document.getElementById('btnBackSelect1').onclick = () => { stopVoice(); buildChapterGrid(); showPage('pageSelect'); };
 document.getElementById('btnBackSelect2').onclick = () => { stopVoice(); buildChapterGrid(); showPage('pageSelect'); };

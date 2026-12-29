@@ -11,7 +11,11 @@ key = FNV-1a 32bit (役 + '|' + 文 の UTF-8) — engine/voice-pack.js と 同�
 import sys, os, json, re, subprocess, time
 import numpy as np, soundfile as sf
 
-VOICE = {'W': 'af_heart', 'M': 'am_michael', 'N': 'af_bella'}   # 女性 · 男性 · ナレーター
+VOICE = {'W': 'af_heart', 'M': 'am_michael', 'N': 'af_bella',   # 女性 · 男性 · ナレーター
+         'BW': 'bf_emma', 'BM': 'bm_george', 'BF': 'bm_fable',    # イギリス英語 (シーズン3 の 証人)
+         'H': 'af_sky', 'R': 'af_aoede', 'D': 'am_fenrir', 'K': 'af_nova', 'S': 'am_eric', 'E': 'am_echo'}   # ハル リオ コラドン コラリン シロ エコー
+PITCH = {'H': 1.16, 'R': 1.34, 'D': 1.42, 'K': 1.22, 'S': 1.32, 'E': 0.94}   # 声の 高さ (速さは かえない)
+FX = {'E': 'aecho=0.8:0.6:90|170:0.35|0.2'}
 
 def key(t, r):
     h = 0x811c9dc5
@@ -30,7 +34,11 @@ def main():
     os.makedirs(out, exist_ok=True)
     items = json.load(open(src, encoding='utf-8'))
     from kokoro import KPipeline
-    pipe = KPipeline(lang_code='a')
+    pipes = {}
+    def pipe(text, voice, speed):
+        lc = voice[0]
+        if lc not in pipes: pipes[lc] = KPipeline(lang_code=lc)
+        return pipes[lc](text, voice=voice, speed=speed)
     done = 0; t0 = time.time(); tmp = os.path.join(out, '_tmp.wav')
     def write_index():
         ks = sorted(f[:-4] for f in os.listdir(out) if f.endswith('.mp3'))
@@ -45,7 +53,10 @@ def main():
         audio = np.concatenate([np.asarray(c) for c in chunks])
         audio = np.concatenate([np.zeros(2400, dtype=audio.dtype), audio, np.zeros(3600, dtype=audio.dtype)])  # 前 0.1秒・後 0.15秒の 間
         sf.write(tmp, audio, 24000)
-        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', tmp, '-ac', '1', '-ar', '24000', '-b:a', '32k', f], check=True)
+        af = []
+        if r in PITCH: p = PITCH[r]; af += ['asetrate=%d' % round(24000 * p), 'aresample=24000', 'atempo=%.4f' % (1 / p)]
+        if r in FX: af.append(FX[r])
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', tmp] + (['-af', ','.join(af)] if af else []) + ['-ac', '1', '-ar', '24000', '-b:a', '32k', f], check=True)
         done += 1
         if done % 50 == 0:
             print('%d/%d  %.0fs  index=%d' % (n + 1, len(items), time.time() - t0, write_index()), flush=True)

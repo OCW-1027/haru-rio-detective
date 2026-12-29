@@ -253,8 +253,8 @@ const MainStory = (function () {
   };
   function prog2(f) { const c = COND2[f.id](); return Math.min(1, Math.max(...c.map(x => x[0] / x[1]))); }
   const got2N = () => Object.keys(d2().got).length;
-  function seasonTabs(n) { return '<div class="ms-seasons"><button class="ms-season' + (n === 1 ? ' on' : '') + '" data-season="1">シーズン1 知のカケラ</button><button class="ms-season' + (n === 2 ? ' on' : '') + '" data-season="2">🌸 シーズン2 白紙のページ</button></div>'; }
-  function bindSeasons() { area().querySelectorAll('[data-season]').forEach(b => b.onclick = () => { sfx('click'); season = +b.dataset.season; map(); }); }
+  function seasonTabs(n) { return '<div class="ms-seasons"><button class="ms-season' + (n === 1 ? ' on' : '') + '" data-season="1">シーズン1 知のカケラ</button><button class="ms-season' + (n === 2 ? ' on' : '') + '" data-season="2">🌸 シーズン2 白紙のページ</button><button class="ms-season" data-season="3">🌍 Season 3 (English)</button></div>'; }
+  function bindSeasons() { area().querySelectorAll('[data-season]').forEach(b => b.onclick = () => { sfx('click'); if (b.dataset.season === '3') { stop(); return Season3.open(); } season = +b.dataset.season; map(); }); }
   function mapS2(flash) {
     stop();
     const D = d2(), F = MAIN_STORY.s2.frags, n = got2N();

@@ -160,6 +160,8 @@ const Hub = (function () {
     h += '<h2 class="hub-h">📖 メインストーリー</h2><section class="hub-stories">';
     h += '<button class="hub-story" id="hubStory"><span class="hub-story-k">シーズン1</span><b>知のカケラ</b><small class="hub-story-t">怪盗ブランクを 追え</small><span class="hub-story-bar"><span style="width:' + (sg / 12 * 100) + '%"></span></span><small>カケラ ' + sg + ' / 12</small></button>';
     h += '<button class="hub-story s2" id="hubStory2"><span class="hub-story-k">シーズン2</span><b>白紙の ページ</b><small class="hub-story-t">怪盗ブランクの 正体</small><span class="hub-story-bar"><span style="width:' + (s2g / 6 * 100) + '%"></span></span><small>真実の カケラ ' + s2g + ' / 6</small></button>';
+    const s3 = v2().s3 || {}, s3n = cnt(s3.done);
+    h += '<button class="hub-story s3 no-furi" id="hubStory3"><span class="hub-story-k">Season 3 · All in English' + (s3.seen ? '' : ' 🆕') + '</span><b>The Missing Word</b><small class="hub-story-t">Six cities. Six cases. One stolen word at a time.</small><span class="hub-story-bar"><span style="width:' + (s3n / 6 * 100) + '%"></span></span><small>Cases solved ' + s3n + ' / 6' + ((s3.fin || {}).won ? ' · 🏆 Completed' : '') + '</small></button>';
     h += '</section>';
 
     // カテゴリ: 見出し (タップで くわしい 画面) + 中身を すべて ボタンで 表示
@@ -177,6 +179,7 @@ const Hub = (function () {
     const on = (id, f) => { const e = document.getElementById(id); if (e) e.onclick = () => { sfx('click'); keepPos(); f(); }; };
     on('hubStory', () => MainStory.open(1));
     on('hubStory2', () => MainStory.open(2));
+    on('hubStory3', () => Season3.open());
     on('hubParent', () => ParentReport.open());
     on('hubReview', () => ReviewEngine.open(null, build));
     const hfu = document.getElementById('hubFuri');

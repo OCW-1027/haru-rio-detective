@@ -13,7 +13,7 @@ const Pack = (function () {
     Eiken: ['eiken', () => Eiken], Kanken: ['kanken', () => Kanken],
     MathWorld: ['learn', () => MathWorld], IndianMath: ['learn', () => IndianMath], WorldQuiz: ['learn', () => WorldQuiz],
     WxLab: ['lab', () => WxLab], WeatherChallenge: ['lab', () => WeatherChallenge], SciLab: ['lab', () => SciLab], LabDetective: ['lab', () => LabDetective],
-    Juken: ['juken', () => Juken], WorldChase: ['world', () => WorldChase],
+    Juken: ['juken', () => Juken], WorldChase: ['world', () => WorldChase], Season3: ['s3', () => Season3],
   };
   const names = p => (p === 'all' ? Object.keys(URLS).filter(k => k !== 'core' && k !== 'css') : [].concat(p));
   const ready = p => names(p).every(k => st[k] === true);

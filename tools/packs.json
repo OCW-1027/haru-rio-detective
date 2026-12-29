@@ -348,6 +348,10 @@
    "data/world-map.js",
    "data/world-cities.js",
    "engine/world.js"
+  ],
+  "s3": [
+   "data/season3.js",
+   "engine/season3.js"
   ]
  },
  "css": [
@@ -379,6 +383,7 @@
   "styles/world-quiz.css",
   "styles/news-box.css",
   "styles/lesson.css",
-  "styles/main-story.css"
+  "styles/main-story.css",
+  "styles/season3.css"
  ]
 }
