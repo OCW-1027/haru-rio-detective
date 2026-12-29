@@ -124,6 +124,6 @@ const ParentReport = (function () {
     $('prArea').innerHTML = h;
     $('prArea').querySelectorAll('[data-span]').forEach(b => b.onclick = () => { sfx('click'); span = +b.dataset.span; render(); });
   }
-  function open() { showPage('pageParent'); render(); const p = $('pageParent'); if (p) p.scrollTop = 0; }
+  function open() { Pack.need(['eiken', 'kanken', 'learn', 'lab'], () => { showPage('pageParent'); render(); const p = $('pageParent'); if (p) p.scrollTop = 0; }); }
   return { open: open, _render: render };
 })();

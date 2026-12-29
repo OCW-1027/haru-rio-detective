@@ -49,6 +49,6 @@ const VoicePack = (function () {
   }
   // 再生中の 速さを その場で 変える (f = 新しい 速さ / 今の 速さ)
   function rescale(f) { if (!A || !cur || !(f > 0)) return; try { A.playbackRate = Math.max(0.5, Math.min(2, A.playbackRate * f)); } catch (e) {} }
-  load();
+  setTimeout(load, 1500);   // 첫 화면이 뜬 다음에 (목록 200KB)
   return { key: key, has: has, play: play, stop: stop, rescale: rescale, _ready: () => !!keys, _reload: load };
 })();

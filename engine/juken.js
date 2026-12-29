@@ -409,8 +409,8 @@ const Juken = (function () {
     h += '<div class="jk-card jk-lesson" data-text="' + esc(u.name + '。' + u.pts.join(' ')) + '"><div class="jk-lh"><span class="jk-lv" style="background:' + F[2] + '">要点</span><b>まず ここを 読もう</b>' + sayBtn + '</div><ul class="jk-pts">' + u.pts.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>' + fig(u.fig) + '</div>';
     h += '<button class="jk-primary" data-go="rq:' + u.id + '">📝 一問一答 (' + u.q.length + '問)</button>';
     if (u.gen) h += '<button class="jk-primary alt" data-go="rg:' + u.gen + '">🧮 計算 れんしゅう (何回でも 新しい 問題)</button>';
-    if (LAB[u.id] && typeof SciLab !== 'undefined') h += '<button class="jk-secondary" id="jkLab">🧪 理科 実験室で ためす: ' + LAB[u.id][1] + '</button>';
-    show(h, () => { const b = $('jkLab'); if (b) b.onclick = () => { snd('click'); try { SciLab.open(); setTimeout(() => { const c = document.querySelector('#slArea [data-e="' + LAB[u.id][0] + '"]'); if (c) c.click(); }, 60); } catch (e) {} }; });
+    if (LAB[u.id]) h += '<button class="jk-secondary" id="jkLab">🧪 理科 実験室で ためす: ' + LAB[u.id][1] + '</button>';
+    show(h, () => { const b = $('jkLab'); if (b) b.onclick = () => { snd('click'); Pack.need('lab', () => { SciLab.open(); setTimeout(() => { const c = document.querySelector('#slArea [data-e="' + LAB[u.id][0] + '"]'); if (c) c.click(); }, 60); }); }; });
   }
   function r4Items(list) { return list.map(o => { const q = o.u.q[o.i]; return { q: q[0], opts: q[1], exp: q[2], tag: o.u.icon + ' ' + o.u.name, onAns: ok => mark(o.u.id + ':' + o.i, ok) }; }); }
   function r4UnitQuiz(id) {

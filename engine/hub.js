@@ -10,6 +10,7 @@ const Hub = (function () {
   const esc = s => escapeHtml(String(s));
   const v2 = () => { if (!State.v2) State.v2 = {}; return State.v2; };
   const safe = (f, d) => { try { return f(); } catch (e) { return d; } };
+  const thumb = src => 'assets/img/thumb/' + src.split('/').pop();   // 작은 칸에는 작은 그림 (512px, 원본과 같은 이름). 표지가 바뀌면 새로 만든다
   let cat = null;          // 지금 보고 있는 카테고리 (null = 메인)
   const POS = {};          // 화면별 스크롤 위치 (main / 카테고리 id) — 돌아왔을 때 그 자리로
   const hubPage = () => document.getElementById('pageHub');
@@ -39,6 +40,13 @@ const Hub = (function () {
       fromEngine('lit', '🎭', '文学·芸術'),
     ];
   }
+  // 진행 상황 문구: 코너 묶음을 아직 읽지 않았으면 지난번 문구를 보여 준다 (0 으로 보여서 「기록이 사라졌다」고 오해하지 않도록)
+  const LAZY_SUB = { lab: 'lab', wxlab: 'lab', scilab: 'lab', kanken: 'kanken', indian: 'learn', elem: 'learn', wq: 'learn' };
+  function subText(it) {
+    const p = LAZY_SUB[it.id], S = v2().hubSub || (v2().hubSub = {});
+    if (p && !Pack.ready(p)) return S[it.id] || it.sub();
+    const t = it.sub(); if (p) S[it.id] = t; return t;
+  }
   function countCleared(a, total) { return (a || []).slice(0, total).filter(Boolean).length; }
 
   function openList(tab, title) {
@@ -64,12 +72,12 @@ const Hub = (function () {
     add({ id: 'news2', cat: 'mission', grp: 'シーズン2', icon: '🗞️', name: 'ニュース探偵', sub: () => { const s = safe(() => NewsDetective.stats(), null); return 'グラフの わな・事実と 意見 · 解決 ' + (s ? s.cleared : 0) + '/6'; }, go: () => NewsDetective.open() });
     add({ id: 'court', cat: 'mission', grp: 'シーズン2', icon: '⚖️', name: 'こども裁判所', sub: () => { const s = safe(() => KidsCourt.stats(), null); return '証言の むじゅんに「異議あり!」 · 解決 ' + (s ? s.cleared : 0) + '/5'; }, go: () => KidsCourt.open() });
     add({ id: 'world', cat: 'mission', grp: 'シーズン1', img: KORADON, name: 'コラドン航空 世界追跡', sub: () => '怪盗を 追って 世界を 飛ぼう · 解決 ' + cnt(safe(() => v2().world.cleared)) + '/6', go: () => WorldChase.open() });
-    add({ id: 'lab', cat: 'mission', grp: 'シーズン1', icon: '🧪', name: 'ラボ探偵', sub: () => '実験で トリックを 見ぬけ · 解決 ' + cnt(safe(() => v2().lab.cleared)) + '/' + (typeof LabDetective !== 'undefined' ? LabDetective._cases.length : 5), go: () => LabDetective.open() });
+    add({ id: 'lab', cat: 'mission', grp: 'シーズン1', icon: '🧪', name: 'ラボ探偵', sub: () => '実験で トリックを 見ぬけ · 解決 ' + cnt(safe(() => v2().lab.cleared)) + '/' + safe(() => LabDetective._cases.length, 5), go: () => LabDetective.open() });
     // 道場
     add({ id: 'juken', cat: 'dojo', icon: '📚', name: '4教科 道場 (国・算・社・理)', sub: () => '🆕 社会「日本の 農林水産業」・理科「中学受験 4年」 · 教科ごとに まとめて', go: () => Juken.open() });
     add({ id: 'eiken', cat: 'dojo', icon: '🥋', name: '英検道場', sub: () => '2級・準1級 単語・リスニング・作文・模試50回', go: () => Eiken.open() });
     add({ id: 'kanken', cat: 'dojo', icon: '🈴', name: '漢検道場', sub: () => { const k = safe(() => Kanken.stats(), null); return k && k.solved ? k.name + ' 覚えた ' + k.mastered + '/' + k.total + '字' + (k.best != null ? ' · 模試 ' + k.best + '点' : '') : '10級〜1級 · 書き順・手書き・本番形式'; }, go: () => Kanken.open() });
-    add({ id: 'indian', cat: 'dojo', icon: '🇮🇳', name: 'インド式 計算道場', sub: () => { const d = safe(() => v2().indian.t, {}) || {}; const n = typeof IM !== 'undefined' ? IM.T.length : 26; return n + 'の ワザ · ★ ' + Object.keys(d).reduce((a, k) => a + (d[k].stars || 0), 0) + '/' + n * 3; }, go: () => IndianMath.open() });
+    add({ id: 'indian', cat: 'dojo', icon: '🇮🇳', name: 'インド式 計算道場', sub: () => { const d = safe(() => v2().indian.t, {}) || {}; const n = safe(() => IM.T.length, 26); return n + 'の ワザ · ★ ' + Object.keys(d).reduce((a, k) => a + (d[k].stars || 0), 0) + '/' + n * 3; }, go: () => IndianMath.open() });
     add({ id: 'mathworld', cat: 'dojo', icon: '🌏', name: '世界の 算数道場', sub: () => '中学・高校 数学ラダー · シンガポール式・ロシア式', go: () => MathWorld.open() });
     // 気象予報士への道
     add({ id: 'wxlab', cat: 'wx', icon: '🗺️', name: '天気図 実技道場', sub: () => { const s = safe(() => WxLab.stats(), null); return '等圧線・前線・高層天気図・本物の 天気図' + (s && s.done ? ' · ' + s.done + 'モジュール 挑戦' : ''); }, go: () => WxLab.open() });
@@ -79,11 +87,11 @@ const Hub = (function () {
     // 学習室
     add({ id: 'newsbox', cat: 'study', icon: '📰', name: '英語ニュース', sub: () => { const n = safe(() => NewsBox.stats(), null); return n ? (n.today ? '✅ 今日 読んだ' : '📮 今日の ニュース') + ' · 単語 ' + n.words + '語' : '海外の 子ども ニュース'; }, go: () => NewsBox.open() });
     add({ id: 'eng', cat: 'study', icon: '🔤', name: '英語', sub: () => '単語・文法・作文 (前からの 練習)', go: () => openList('eng', '🔤 英語') });
-    add({ id: 'elem', cat: 'study', icon: '🎒', name: '小学 算数 ラダー', sub: () => '4年〜6年 · ' + (typeof ELAD !== 'undefined' ? ELAD.U.length : 25) + '単元 · 図つき 解説', go: () => MathWorld.open('elem') });
+    add({ id: 'elem', cat: 'study', icon: '🎒', name: '小学 算数 ラダー', sub: () => '4年〜6年 · ' + safe(() => ELAD.U.length, 25) + '単元 · 図つき 解説', go: () => MathWorld.open('elem') });
     add({ id: 'mathLearn', cat: 'study', icon: '📐', name: '算数 試験対策', sub: () => '公式・図解・過去問', go: () => openMathLearn() });
     add({ id: 'scilab', cat: 'study', icon: '🧪', name: '理科 実験室', sub: () => { const s = safe(() => SciLab.stats(), null); return '13の 実験 · 予想→記録→グラフ→考察' + (s && s.done ? ' · ミッション ' + s.done + '/' + s.total : '') + (s && s.notes ? ' · 📒' + s.notes : ''); }, go: () => SciLab.open() });
     add({ id: 'scilad', cat: 'study', icon: '🔬', name: '理科・社会 ラダー', sub: () => '中学〜高校 · 物理・化学・生物・地学・歴史・地理・公民', go: () => MathWorld.open('sci') });
-    add({ id: 'wq', cat: 'study', icon: '🌐', name: '世界の 国 クイズ', sub: () => { const s = safe(() => WorldQuiz.stats(), null); return '237の 国・地域と 首都 · 覚えた ' + (s ? s.map : 0) + '/' + (s ? s.total : 237); }, go: () => WorldQuiz.open() });
+    add({ id: 'wq', cat: 'study', icon: '🌐', name: '世界の 国 クイズ', sub: () => { const s = safe(() => WorldQuiz.stats(), null); return '237の 国・地域と 首都' + (s ? ' · 覚えた ' + s.map + '/' + s.total : ''); }, go: () => WorldQuiz.open() });
     add({ id: 'quiz', cat: 'study', icon: '🧠', name: 'クイズ', sub: () => 'ニュース・熟語 クイズ', go: () => openList('quiz', '🧠 クイズ') });
     // ごほうび
     add({ id: 'game', cat: 'fun', icon: '🎮', name: 'ゲーム', sub: () => 'がんばった ごほうび', go: () => openList('game', '🎮 ゲーム') });
@@ -157,7 +165,7 @@ const Hub = (function () {
     // カテゴリ: 見出し (タップで くわしい 画面) + 中身を すべて ボタンで 表示
     CATS.forEach(c => {
       const its = all.filter(x => x.cat === c.id);
-      h += '<section class="hub-panel" style="--dc:' + c.col + '"><button class="hub-panel-head" data-cat="' + c.id + '"><span class="hub-panel-thumb" style="background-image:url(' + c.img + ')"></span><span class="hub-panel-t"><b>' + c.icon + ' ' + c.name + '</b><small>' + c.sub + '</small></span><span class="hub-panel-more">くわしく ›</span></button><div class="hub-chips">';
+      h += '<section class="hub-panel" style="--dc:' + c.col + '"><button class="hub-panel-head" data-cat="' + c.id + '"><span class="hub-panel-thumb" style="background-image:url(' + thumb(c.img) + ')"></span><span class="hub-panel-t"><b>' + c.icon + ' ' + c.name + '</b><small>' + c.sub + '</small></span><span class="hub-panel-more">くわしく ›</span></button><div class="hub-chips">';
       its.forEach(it => { h += '<button class="hub-mini" data-it="' + it.id + '">' + (it.img ? '<img src="' + it.img + '" alt="">' : '<span>' + it.icon + '</span>') + '<b>' + esc(it.name) + '</b>' + (!S[it.id] ? '<em class="hub-tag">NEW</em>' : '') + '</button>'; });
       h += '</div></section>';
     });
@@ -185,7 +193,7 @@ const Hub = (function () {
       h += '<section class="hub-cases">';
       its.forEach(it => {
         const pct = it.total ? Math.round(it.n * 100 / it.total) : 0;
-        h += '<button class="hub-case" data-it="' + it.id + '"><div class="hub-case-cover" style="background-image:url(' + it.cover + ')">' + (it.n === it.total && it.total ? '<span class="hub-case-done">COMPLETE</span>' : '') + (!S[it.id] ? '<span class="hub-tag on-cover">NEW</span>' : '') + '</div>';
+        h += '<button class="hub-case" data-it="' + it.id + '"><div class="hub-case-cover" style="background-image:url(' + thumb(it.cover) + ')">' + (it.n === it.total && it.total ? '<span class="hub-case-done">COMPLETE</span>' : '') + (!S[it.id] ? '<span class="hub-tag on-cover">NEW</span>' : '') + '</div>';
         h += '<div class="hub-case-body"><div class="hub-case-name"><span>' + it.icon + '</span>' + esc(it.name) + '</div><div class="hub-case-bar"><i style="width:' + pct + '%"></i></div><div class="hub-case-num">' + it.n + ' / ' + it.total + ' 事件</div></div></button>';
       });
       h += '</section>';
@@ -194,7 +202,7 @@ const Hub = (function () {
       grps.forEach(g => {
         if (g) h += '<h2 class="hub-h small">' + esc(g) + '</h2>';
         h += '<section class="hub-tiles">';
-        its.filter(x => (x.grp || '') === g).forEach(it => { h += '<button class="hub-tile" data-it="' + it.id + '" style="--dc:' + c.col + '">' + ico(it) + '<span class="hub-tile-body"><b>' + esc(it.name) + (!S[it.id] ? '<em class="hub-tag">NEW</em>' : '') + '</b><small>' + esc(safe(it.sub, '')) + '</small></span><span class="hub-tile-go">›</span></button>'; });
+        its.filter(x => (x.grp || '') === g).forEach(it => { h += '<button class="hub-tile" data-it="' + it.id + '" style="--dc:' + c.col + '">' + ico(it) + '<span class="hub-tile-body"><b>' + esc(it.name) + (!S[it.id] ? '<em class="hub-tag">NEW</em>' : '') + '</b><small>' + esc(safe(() => subText(it), '')) + '</small></span><span class="hub-tile-go">›</span></button>'; });
         h += '</section>';
       });
     }
@@ -212,6 +220,7 @@ const Hub = (function () {
     build();
     showPage('pageHub');
     setPos(y);
+    Pack.warm();
     try { if (Badges.check().length) setTimeout(build, 100); } catch (e) {}
   }
   function home() { cat = null; POS.main = 0; open(); }

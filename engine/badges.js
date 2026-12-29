@@ -108,6 +108,6 @@ const Badges = (function () {
     });
     document.getElementById('bgArea').innerHTML = h;
   }
-  function open() { check(); showPage('pageBadges'); render(); const p = document.getElementById('pageBadges'); if (p) p.scrollTop = 0; }
+  function open() { Pack.need(['eiken', 'learn', 'lab'], () => { check(); showPage('pageBadges'); render(); const p = document.getElementById('pageBadges'); if (p) p.scrollTop = 0; }); }   // 진척 계산에 필요한 묶음
   return { open: open, check: check, status: status, _streak: streak };
 })();

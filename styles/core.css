@@ -175,3 +175,16 @@ f-r::before {
 }
 html.furi-off f-r::before { display: none; }
 html:not(.furi-off) .furi-lh { line-height: 1.8 !important; }
+
+/* ---- 코너 파일을 읽는 동안의 가림막 (engine/pack.js) ---- */
+.pack-veil { position: fixed; inset: 0; z-index: 9000; display: flex; align-items: center; justify-content: center; }
+.pack-veil.show { background: rgba(40, 30, 20, .35); }
+.pack-box { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 200px; max-width: 80vw; padding: 20px 24px; border-radius: 18px; background: #fffaf0; color: #4a3a2a; text-align: center; box-shadow: 0 8px 30px rgba(0, 0, 0, .25); }
+.pack-box img { width: 84px; height: 84px; object-fit: contain; }
+.pack-box small { line-height: 1.6; }
+.pack-box i { width: 120px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #f0e2c8 0 30%, #e0932a 50%, #f0e2c8 70% 100%) 0 0 / 200% 100%; animation: packbar 1.1s linear infinite; }
+.pack-box span { display: flex; gap: 10px; }
+.pack-box button { min-height: 44px; padding: 8px 18px; border: 0; border-radius: 12px; background: #e0932a; color: #fff; font: inherit; font-weight: 700; }
+.pack-box button + button { background: #8a7a6a; }
+@keyframes packbar { from { background-position: 200% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .pack-box i { animation: none; } }

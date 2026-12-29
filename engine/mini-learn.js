@@ -234,7 +234,8 @@ const MiniLearn = (function () {
     $('mlAgain').onclick = () => { sound('click'); play(r.id); };
   }
 
-  function open(id) { stop(); showPage('pageMiniLearn'); const p = $('pageMiniLearn'); if (p) p.scrollTop = 0; intro(id); }
+  const NEED = { word: 'eiken', flag: 'learn', capital: 'learn' };   // 다른 코너의 데이터를 쓰는 게임
+  function open(id) { Pack.need(NEED[id] || [], () => { stop(); showPage('pageMiniLearn'); const p = $('pageMiniLearn'); if (p) p.scrollTop = 0; intro(id); }); }
 
   // ゲームセンターの 一覧に 差しこむ HTML
   function menuHtml() {

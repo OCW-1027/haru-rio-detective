@@ -218,6 +218,6 @@ const CodeLab = (function () {
   }
 
   function leave() { try { Hub.open(); } catch (e) { showPage('pageSelect'); } }
-  function open() { showPage('pageCodeLab'); top(); home(); const b = $('btnCodeBack'); if (b) b.onclick = () => { sound('click'); run = null; leave(); }; }
+  function open() { Pack.need('eiken', () => { showPage('pageCodeLab'); top(); home(); const b = $('btnCodeBack'); if (b) b.onclick = () => { sound('click'); run = null; leave(); }; }); }   // 英検 単語リストを 使う
   return { open: open, _gen: KINDS, stats: () => ({ cleared: Object.keys(data().cleared).length }) };
 })();

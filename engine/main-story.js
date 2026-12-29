@@ -222,7 +222,8 @@ const MainStory = (function () {
     };
     stageBanner(ask);
   }
-  function boss() {
+  function boss() { Pack.need(['eiken', 'learn', 'world'], bossStart); }   // 試練の 問題に 使う
+  function bossStart() {
     const D = data(); D.boss.tries = (D.boss.tries || 0) + 1; save();
     battle({ S: bossQs(), who: 'zero', name: '幹部 ゼロ', short: 'ゼロ', lose: MAIN_STORY.bossLose, onWin: () => {
       MAIN_STORY.frags.forEach(f => { D.got[f.id] = 1; }); D.boss.won = 1; save();
@@ -321,7 +322,8 @@ const MainStory = (function () {
     S.push({ name: '英語の 試練 (準1級)', icon: '🔤', qs: E.map(it => ({ q: it.q, opts: it.options, a: it.answer, exp: it.exp || '' })) });
     return S;
   }
-  function finalBoss() {
+  function finalBoss() { Pack.need('eiken', finalStart); }
+  function finalStart() {
     const D = d2(); D.boss.tries = (D.boss.tries || 0) + 1; save();
     battle({ S: finalQs(), who: 'bl', name: '怪盗ブランク', short: 'ブランク', lose: MAIN_STORY.s2.finalLose, onWin: () => {
       MAIN_STORY.s2.frags.forEach(f => { D.got[f.id] = 1; }); D.boss.won = 1; save();
