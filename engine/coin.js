@@ -67,6 +67,7 @@ const Coin = (function () {
     const g = grpOf(area), o = day(), d = D(); o.ar[g] = (o.ar[g] || 0) + 1;
     const base = g === 'math' || g === 'sci' ? 2 : 1; add(o.ar[g] > FULL ? (base === 2 ? 1 : o.ar[g] % 2) : base);
     step(g, 1);
+    if (d.cur) { if (d.yr == null) d.yr = 3; d.yc = (d.yc || 0) + 1; if (d.yc >= 5) { d.yc = 0; d.yr = Math.min(10, d.yr + 1); } }   // れんしゅうの やる気
     if (d.gard) d.gard.forEach(g => { if (g.n < g.need) { g.n++; if (g.n === g.need) toast('🌾', 'はたけの 作物が みのった!', 'しゅうかくして あげよう'); } });
     if (d.trip && d.trip.n < d.trip.need) { d.trip.n++; if (d.trip.n === d.trip.need) toast('🛬', 'おでかけから 帰って きた!', 'おうちで むかえて あげよう'); }
   }

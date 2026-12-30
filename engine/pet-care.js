@@ -26,7 +26,7 @@ const PetCare = function (X) {
     if (p.cd !== today()) {
       const first = !p.cd; p.cd = today(); const g = IDEAL[p.st]; if (!first) p.w += p.w > g ? -Math.min(3, p.w - g) : Math.min(2, g - p.w);
       if (!first && !p.ill && h < 48) { if (p.th >= 5) sick('tooth'); else if (age(p) - p.illd >= 5 && Math.random() < .16) sick('cold'); }
-      post(d);
+      X.grow.day(p); post(d);
     }
     if (!d.call.x && !p.ill && !p.sl) maybeCall(d, p);
   }
@@ -46,33 +46,33 @@ const PetCare = function (X) {
     if (p.wc) return ['toilet', '💦', 'もじもじ… トイレに 行きたい みたい'];
     if (d.call.x) return ['call', '❗', p.nm + 'が よんで いるよ'];
     if (p.hun < 30) return ['food', '🍙', 'おなかが すいて いるよ'];
-    if (p.poo) return ['toilet', '💩', 'うんちを ながそう'];
+    if (p.poo) return ['toilet', '💩', 'うんちを して いるよ。そうじ しよう'];
     if (p.cln < 30) return ['bath', '🛁', 'おふろに 入りたいな'];
     if (p.th >= 3) return ['brush', '🪥', '歯を みがこう'];
     if (p.joy < 30) return ['play', '⚽', 'あそびたいな'];
     if (night()) return ['sleep', '🌙', 'もう おそい 時間。ねむそう だよ'];
     return null;
   }
-  const dots = () => { const d = DD(), n = need(), o = {}; if (n) o[n[0]] = '!'; const m = d.mail.filter(x => !x.r).length, g = d.gard.filter(x => x.n >= x.need).length; if (m) o.mail = m; if (g) o.gard = g; return o; };
+  const dots = () => { const d = DD(), n = need(), o = {}; if (n) o[n[0]] = '!'; const p = d.cur; if (p && p.st >= 2 && !p.dr) o.dream = '!'; if (d.yr >= 5) o.train = d.yr; const m = d.mail.filter(x => !x.r).length, g = d.gard.filter(x => x.n >= x.need).length; if (m) o.mail = m; if (g) o.gard = g; return o; };
 
   // ───── ごはんの あと ─────
   function ate(id) {
     const p = fix(cur()), sn = isSnack(id), mx = Math.round(IDEAL[p.st] * 1.6); p.w = Math.min(mx, p.w + (sn ? 2 : 1)); p.eatn++; if (sn) { p.th++; if (p.snk.d !== today()) p.snk = { d: today(), n: 0 }; p.snk.n++; if (p.snk.n === 7 && !p.ill) sick('tummy'); }
-    if (p.eatn >= 2 && !p.wc && !p.ill) { p.eatn = 0; p.wc = Date.now(); }
+    X.grow.ate(id);   // えいようと、少し あとの トイレ (engine/pet-grow.js)
   }
-  const played = () => { const p = fix(cur()); p.w = Math.max(Math.round(IDEAL[p.st] * .8), p.w - 2); const d = DD(); if (!d.call.x) maybeCall(d, p); };
+  const played = () => { const p = fix(cur()); X.grow.ck('play'); p.w = Math.max(Math.round(IDEAL[p.st] * .8), p.w - 2); const d = DD(); if (!d.call.x) maybeCall(d, p); };
 
   // ───── お世話の ボタン ─────
   function toilet() {
     const p = fix(cur()); if (p.sl) return say('むにゃ… (おこしてから にしよう)');
-    if (p.wc) { p.wc = 0; p.wcs++; p.w = Math.max(4, p.w - 1); p.joy = clamp(p.joy + 6); love(2); save(); snd('unlock'); pop('🚽', 3); anim('jump'); refresh(); say(p.wcs === 5 ? 'もう 一人で トイレに 行けるよ! すごいでしょ!' : 'すっきり! トイレで できたよ!', 'happy'); if (p.wcs === 5) diary(p.nm + 'は 一人で トイレに 行ける ように なった!'); return; }
-    if (p.poo) { p.poo = 0; p.cln = clamp(p.cln + 12); love(1); save(); snd('clue'); const r = $('ptRoom'); r.querySelectorAll('[data-poo]').forEach(b => { b.classList.add('gone'); setTimeout(() => b.remove(), 300); }); pop('🌊', 6); refresh(); return say('ざぶーん! きれいに なった!', 'happy'); }
+    if (p.wc) return X.grow.toilet();
+    if (p.poo) { X.grow.fix(p).pt.forEach(X.grow.found); X.grow.ck('toi'); p.pt = []; p.poo = 0; p.cln = clamp(p.cln + 12); love(1); save(); snd('clue'); const r = $('ptRoom'); r.querySelectorAll('[data-poo]').forEach(b => { b.classList.add('gone'); setTimeout(() => b.remove(), 300); }); pop('🌊', 6); refresh(); return say('ざぶーん! きれいに なった!', 'happy'); }
     say('いまは だいじょうぶ!', 'ok');
   }
   function brush() {
     const p = fix(cur()); if (p.sl) return say('むにゃ… (おこしてから にしよう)'); if (p.st < 1) return; let n = 8;
     over('<h3>🪥 はみがき</h3><div class="pt-teeth" id="ptTe">' + art(p, { mood: 'wow' }, 210) + '</div><p id="ptTt">ばいきんを タッチして おとそう!</p><button class="pt-btn sub" data-x>やめる</button>', (o, c) => {
-      const T = o.querySelector('#ptTe'); for (let i = 0; i < n; i++) { const b = document.createElement('button'); b.className = 'pt-germ'; b.textContent = pick(['🦠', '🍬', '🦠']); b.style.left = 16 + (i % 4) * 20 + rnd(7) + '%'; b.style.top = 22 + Math.floor(i / 4) * 34 + rnd(12) + '%'; b.style.animationDelay = -rnd(20) / 10 + 's'; b.setAttribute('aria-label', 'ばいきん'); b.onclick = () => { b.remove(); snd('select'); if (--n) return; p.th = 0; p.joy = clamp(p.joy + 5); p.cln = clamp(p.cln + 5); love(2); save(); snd('chime'); T.innerHTML = art(p, { mood: 'open' }, 210) + '<span class="pt-spk">✨</span>'; o.querySelector('#ptTt').innerHTML = 'ぴかぴか! おやつの あとは はみがき。'; const x = o.querySelector('[data-x]'); x.textContent = 'おわり'; x.classList.remove('sub'); x.onclick = () => { snd('click'); c(); home(); }; }; T.appendChild(b); }
+      const T = o.querySelector('#ptTe'); for (let i = 0; i < n; i++) { const b = document.createElement('button'); b.className = 'pt-germ'; b.textContent = pick(['🦠', '🍬', '🦠']); b.style.left = 16 + (i % 4) * 20 + rnd(7) + '%'; b.style.top = 22 + Math.floor(i / 4) * 34 + rnd(12) + '%'; b.style.animationDelay = -rnd(20) / 10 + 's'; b.setAttribute('aria-label', 'ばいきん'); b.onclick = () => { b.remove(); snd('select'); if (--n) return; p.th = 0; p.joy = clamp(p.joy + 5); p.cln = clamp(p.cln + 5); love(2); X.grow.ck('brush'); save(); snd('chime'); T.innerHTML = art(p, { mood: 'open' }, 210) + '<span class="pt-spk">✨</span>'; o.querySelector('#ptTt').innerHTML = 'ぴかぴか! おやつの あとは はみがき。'; const x = o.querySelector('[data-x]'); x.textContent = 'おわり'; x.classList.remove('sub'); x.onclick = () => { snd('click'); c(); home(); }; }; T.appendChild(b); }
     });
   }
   function med() {
@@ -96,7 +96,7 @@ const PetCare = function (X) {
   function stat() {
     const p = fix(cur()), P = PET.pers[p.per]; const L = p.like.filter(x => p.kn[x] === 2), row = (a, b) => '<tr><td>' + a + '</td><td>' + b + '</td></tr>';
     view(top('📋 ようす') + '<div class="pt-mini">' + art(p, { mood: p.ill ? 'sad' : 'open' }, 150) + '</div><h2 class="pt-hn">' + esc(p.nm) + '</h2><div class="pt-card"><table class="jk-tbl pt-tb">' +
-      row('🎂 年れい', age(p) + 'さい <small>1日で 1さい</small>') + row('🌱 せいちょう', STN[p.st] + (p.st === 4 ? ' · ' + FORM[p.form].n : '')) + row('⚖️ 体重', p.w + 'g <small>' + body(p) + '</small>') + row('💫 せいかく', P ? P[0] + ' <small>' + P[1] + '</small>' : 'こどもに なると わかるよ') + row('🍙 おなか', hearts(p.hun)) + row('💛 ごきげん', hearts(p.joy)) + row('🫧 きれい', hearts(p.cln)) + row('🎓 しつけ', hearts(p.sit)) + row('🚽 トイレ', p.wcs >= 5 ? '一人で できる' : 'れんしゅう中 ' + p.wcs + '/5') + row('🩺 けんこう', p.ill ? PET.ill[p.ill.k][0] + ' ' + PET.ill[p.ill.k][1] : p.th >= 3 ? '歯みがきが まだ' : '元気!') + row('❤️ すきな もの', L.length ? L.map(x => foodOf(x)[1]).join(' ') + (L.length < 4 ? ' <small>あと ' + (4 - L.length) + 'つ</small>' : '') : 'まだ わからない') + row('👪 家族', p.pa ? esc(p.pa.join(' と ')) + ' の 子' : p.gen + '代目') + '</table></div><p class="pt-note">体重は ごはんで ふえて、あそぶと へるよ。</p><button class="pt-btn sub" data-pg="nurse">🏫 ほいくえんに あずける</button>');
+      row('🎂 年れい', age(p) + 'さい <small>1日で 1さい</small>') + row('🌱 せいちょう', STN[p.st] + (p.st === 4 ? ' · ' + FORM[p.form].n : '')) + row('⚖️ 体重', p.w + 'g <small>' + body(p) + '</small>') + row('💫 せいかく', P ? P[0] + ' <small>' + P[1] + '</small>' : 'こどもに なると わかるよ') + row('🍙 おなか', hearts(p.hun)) + row('💛 ごきげん', hearts(p.joy)) + row('🫧 きれい', hearts(p.cln)) + row('🎓 しつけ', hearts(p.sit)) + row('🚽 トイレ', p.wcs >= 5 ? '一人で できる' : 'れんしゅう中 ' + p.wcs + '/5') + row('🩺 けんこう', p.ill ? PET.ill[p.ill.k][0] + ' ' + PET.ill[p.ill.k][1] : p.th >= 3 ? '歯みがきが まだ' : '元気!') + row('❤️ すきな もの', L.length ? L.map(x => foodOf(x)[1]).join(' ') + (L.length < 4 ? ' <small>あと ' + (4 - L.length) + 'つ</small>' : '') : 'まだ わからない') + row('👪 家族', p.pa ? esc(p.pa.join(' と ')) + ' の 子' : p.gen + '代目') + '</table></div>' + X.grow.stat() + '<p class="pt-note">体重は ごはんで ふえて、あそぶと へるよ。</p><button class="pt-btn sub" data-pg="nurse">🏫 ほいくえんに あずける</button>');
   }
 
   // ───── ほいくえん ─────
