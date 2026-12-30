@@ -31,6 +31,18 @@ const Season3 = (function () {
     try { if (VoicePack.play(text, role, D().rate, fin, tts)) return; } catch (e) {} tts();
   }
 
+  // ───── 速さ (どの 画面でも。読んで いる 途中でも すぐ 変わる) ─────
+  const RMIN = 0.5, RMAX = 1.4, SPD = [[0.6, '🐢', 'Very slow'], [0.75, '🚶', 'Slow'], [0.9, '🙂', 'Easy'], [1, '🎧', 'Normal'], [1.2, '🐇', 'Fast']];
+  const rTxt = v => '×' + (Math.round(v * 100) / 100).toFixed(2).replace(/0$/, '');
+  function setRate(v) { v = Math.round(Math.max(RMIN, Math.min(RMAX, v)) * 20) / 20; const o = D().rate; if (v === o) return; try { VoicePack.rescale(v / o); } catch (e) {} D().rate = v; save(); document.querySelectorAll('#pageS3 .s3-spd').forEach(spdPaint); const f = $('s3Fab'); if (f) f.querySelector('b').textContent = rTxt(v); }
+  const spdBar = () => '<div class="s3-spd" role="group" aria-label="Speaking speed"><div class="s3-spd1"><button data-st="-0.05" aria-label="Slower">−</button><input type="range" min="' + RMIN + '" max="' + RMAX + '" step="0.05" value="' + D().rate + '" aria-label="Speed"><button data-st="0.05" aria-label="Faster">＋</button><output></output></div><div class="s3-spd2">' + SPD.map(p => '<button data-r="' + p[0] + '"><span>' + p[1] + '</span>' + p[2] + '</button>').join('') + '</div></div>';
+  function spdPaint(e) { const v = D().rate; e.querySelector('input').value = v; e.querySelector('output').textContent = rTxt(v); e.querySelectorAll('[data-r]').forEach(b => b.classList.toggle('on', +b.dataset.r === v)); }
+  function bindSpd(r) { r.querySelectorAll('.s3-spd').forEach(e => { spdPaint(e); e.querySelector('input').oninput = x => setRate(+x.target.value); e.querySelectorAll('[data-st]').forEach(b => b.onclick = () => setRate(D().rate + +b.dataset.st)); e.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { snd('click'); setRate(+b.dataset.r); }); }); }
+  function fab() {
+    const pg = $('pageS3'); if (!pg || $('s3Fab')) return; const f = document.createElement('div'); f.id = 's3Fab'; f.className = 's3-fab'; f.innerHTML = '<div class="s3-fabp" hidden><p>Speaking speed</p>' + spdBar() + '<button class="ms-pri sub" data-try>🔊 Try it</button></div><button class="s3-fabb" aria-label="Speaking speed">🐢 <b>' + rTxt(D().rate) + '</b></button>'; pg.appendChild(f); bindSpd(f);
+    const p = f.querySelector('.s3-fabp'); f.querySelector('.s3-fabb').onclick = () => { snd('click'); p.hidden = !p.hidden; }; f.querySelector('[data-try]').onclick = () => { const w = S3.cases[0]; say(w.spots[0].text[0], 'N'); }; pg.addEventListener('click', e => { if (!f.contains(e.target)) p.hidden = true; });
+  }
+
   // ───── 語の 意味 (タップ) ─────
   function wordRe(words) { const f = []; words.forEach(w => { const [p, ja, x] = w.split('|'); [p].concat(x ? x.split(',') : []).forEach(z => f.push([z, p, ja])); }); f.sort((a, b) => b[0].length - a[0].length); return f; }
   function gloss(text, words) {
@@ -47,7 +59,7 @@ const Season3 = (function () {
     clearTimeout(tipT); tipT = setTimeout(() => t.classList.remove('show'), 5000);
   }
   function bindWords(r) { r.querySelectorAll('.s3-w').forEach(u => u.onclick = e => { e.stopPropagation(); tip(u.dataset.w, u.dataset.ja); }); }
-  function show(h, bind) { const r = area(), tp = $('s3Tip'); if (tp) tp.classList.remove('show'); r.innerHTML = h; bindWords(r); r.querySelectorAll('[data-home]').forEach(b => b.onclick = () => { snd('click'); home(); }); r.querySelectorAll('[data-case]').forEach(b => b.onclick = () => { snd('click'); caseHub(b.dataset.case); }); if (bind) bind(r); }
+  function show(h, bind) { const r = area(), tp = $('s3Tip'); if (tp) tp.classList.remove('show'); r.innerHTML = h; fab(); bindSpd(r); bindWords(r); r.querySelectorAll('[data-home]').forEach(b => b.onclick = () => { snd('click'); home(); }); r.querySelectorAll('[data-case]').forEach(b => b.onclick = () => { snd('click'); caseHub(b.dataset.case); }); if (bind) bind(r); }
   const head = (t, back) => '<div class="ms-head"><button class="ms-back" ' + (back ? 'data-case="' + back + '">← Case' : 'data-home="1">← Map') + '</button><div class="ms-title">' + t + '</div></div>';
 
   // ───── 立ち絵・会話 ─────
@@ -198,18 +210,21 @@ const Season3 = (function () {
     let h = head((L ? '🎧 ' : k === 'sci' ? '🔬 ' : '📖 ') + esc(s.type), id);
     const body = s.text.map((p, i) => '<p data-p="' + i + '">' + gloss(p, c.words) + '</p>').join('');
     const table = s.table ? '<table class="s3-tbl">' + s.table.map((r, i) => '<tr>' + r.map(x => i ? '<td>' + esc(x) + '</td>' : '<th>' + esc(x) + '</th>').join('') + '</tr>').join('') + '</table>' : '';
-    const rates = '<span class="s3-rate">' + [0.8, 1, 1.2].map(v => '<button data-r="' + v + '" class="' + (D().rate === v ? 'on' : '') + '">×' + v + '</button>').join('') + '</span>';
-    if (L) h += '<div class="s3-listen">' + (s.who ? '<img src="' + c.people[s.who].img + '" alt="">' : '<div class="s3-mic">🎙</div>') + '<div><b>' + esc(s.title) + '</b><small id="s3Pg">Listen first. The script appears after you answer.</small><div class="s3-pl"><button id="s3Prev">⏮</button><button id="s3Play" class="big">▶ Play</button><button id="s3Re">🔁</button></div>' + rates + '</div></div><div class="s3-doc" id="s3Doc" hidden><b>Script</b>' + body + '</div>';
-    else h += '<div class="s3-doc ' + (k === 'sci' ? 'sci' : '') + '"><b>' + esc(s.title) + '</b>' + body + table + '</div><div class="s3-pl2"><button id="s3Prev">⏮</button><button id="s3Play" class="big">▶ Read aloud</button><button id="s3Re">🔁</button>' + rates + '</div>';
+    const seek = '<div class="s3-seek"><button id="s3Bw">⏪ 5s</button><span class="s3-pb"><i id="s3Bar"></i></span><button id="s3Fw">5s ⏩</button></div>';
+    if (L) h += '<div class="s3-listen">' + (s.who ? '<img src="' + c.people[s.who].img + '" alt="">' : '<div class="s3-mic">🎙</div>') + '<div><b>' + esc(s.title) + '</b><small id="s3Pg">Listen first. The script appears after you answer.</small><div class="s3-pl"><button id="s3Prev">⏮</button><button id="s3Play" class="big">▶ Play</button><button id="s3Re">🔁</button></div></div></div><div class="s3-spx">' + seek + spdBar() + '</div><div class="s3-doc" id="s3Doc" hidden><b>Script</b>' + body + '</div>';
+    else h += '<div class="s3-doc ' + (k === 'sci' ? 'sci' : '') + '"><b>' + esc(s.title) + '</b>' + body + table + '</div><div class="s3-pl2"><button id="s3Prev">⏮</button><button id="s3Play" class="big">▶ Read aloud</button><button id="s3Re">🔁</button></div><div class="s3-spx">' + seek + spdBar() + '</div>';
     h += '<div class="s3-qs">' + qs.map((q, i) => '<div class="s3-q" data-q="' + i + '"><b>Q' + (i + 1) + '. ' + esc(q.q) + '</b>' + q.o.map((o, j) => '<button data-o="' + j + '">' + 'ABCD'[j] + '. ' + esc(o) + '</button>').join('') + '<div class="s3-fb"></div></div>').join('') + '</div><div id="s3End"></div>';
     show(h, r => {
       // プレーヤー: 段落ごと
       let pi = 0, on = false; const lab = L ? '▶ Play' : '▶ Read aloud';
       const mark = () => { r.querySelectorAll('[data-p]').forEach(p => p.classList.toggle('now', on && +p.dataset.p === pi)); $('s3Play').textContent = on ? '⏸ Pause' : pi > 0 ? '▶ Resume' : lab; if (L && $('s3Pg')) $('s3Pg').textContent = on || pi ? 'Part ' + (pi + 1) + ' of ' + s.text.length : 'Listen first. The script appears after you answer.'; };
       const go = () => { on = true; mark(); say(s.text[pi], role, () => { if (!$('s3Play')) return; if (pi < s.text.length - 1) { pi++; go(); } else { on = false; pi = 0; mark(); $('s3Play').textContent = '▶ Play again'; } }); };
-      $('s3Play').onclick = () => { if (on) { on = false; hush(); mark(); } else go(); };
+      const T = setInterval(() => { const b = $('s3Bar'); if (!b || !document.body.contains(r) || !r.contains(b)) return clearInterval(T); let q = null; try { q = VoicePack.pos(); } catch (e) {} b.style.width = q && q.d ? Math.min(100, q.t / q.d * 100) + '%' : on ? b.style.width : '0'; }, 200);
+      let held = 0;   // 途中で 止めた → 同じ 場所から
+      $('s3Play').onclick = () => { if (on) { on = false; held = 0; try { if (VoicePack.pause()) held = say_; } catch (e) {} if (!held) hush(); mark(); $('s3Play').textContent = '▶ Resume'; } else { let ok = false; try { ok = held && held === say_ && VoicePack.resume(D().rate); } catch (e) {} held = 0; if (ok) { on = true; mark(); } else go(); } };
       $('s3Re').onclick = () => { pi = 0; go(); }; $('s3Prev').onclick = () => { pi = Math.max(0, pi - 1); go(); };
-      r.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const v = +b.dataset.r; try { VoicePack.rescale(v / D().rate); } catch (e) {} D().rate = v; save(); r.querySelectorAll('[data-r]').forEach(x => x.classList.toggle('on', x === b)); });
+      $('s3Bw').onclick = () => { let q = null; try { q = VoicePack.pos(); } catch (e) {} if (q && q.t < 1.2 && pi > 0) { pi--; return go(); } if (q) VoicePack.seek(-5); else go(); };
+      $('s3Fw').onclick = () => { let q = null; try { q = VoicePack.pos(); } catch (e) {} if (!q) return; if (q.d && q.t + 5 >= q.d && pi < s.text.length - 1) { pi++; return go(); } VoicePack.seek(5); };
       let ok = 0, n = 0;
       r.querySelectorAll('.s3-q').forEach(box => {
         const q = qs[+box.dataset.q];

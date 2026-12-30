@@ -7477,6 +7477,15 @@ details.sl-law[open] > summary { margin-bottom: 4px; }
 .s3-ev button.hit { background: #ffe08a; border-color: #d09010; }
 .s3-gear { transform-origin: 106px 66px; animation: s3gear 3.2s ease-in-out infinite; } @keyframes s3gear { 0%, 70%, 100% { transform: rotate(0); } 85% { transform: rotate(38deg); } } @media (prefers-reduced-motion: reduce) { .s3-gear { animation: none; } }
 
+/* ── 速さ・戻す・進む ── */
+.s3-spx { background: #fff; border: 2px solid #ccd8ee; border-radius: 16px; padding: 10px 12px; margin: 8px 0 14px; }
+.s3-seek { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; } .s3-seek button { min-height: 38px; border: 2px solid #ccd8ee; background: #f4f8ff; border-radius: 10px; padding: 0 11px; font-size: 14px; white-space: nowrap; color: #24406e; } .s3-pb { flex: 1; height: 8px; background: #e2e9f6; border-radius: 9px; overflow: hidden; } .s3-pb i { display: block; height: 100%; width: 0; background: #e0732a; }
+.s3-spd1 { display: flex; align-items: center; gap: 8px; } .s3-spd1 input { flex: 1; min-width: 0; height: 34px; accent-color: #e0732a; } .s3-spd1 button { width: 42px; height: 42px; flex: none; border: 2px solid #e0732a; background: #fff6ef; color: #b04f12; border-radius: 50%; font-size: 21px; font-weight: 700; line-height: 1; padding: 0; } .s3-spd1 output { min-width: 56px; text-align: right; font-weight: 700; font-size: 18px; color: #b04f12; }
+.s3-spd2 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 7px; } .s3-spd2 button { border: 2px solid #ccd8ee; background: #fff; border-radius: 10px; padding: 5px 1px; font-size: 11.5px; line-height: 1.35; color: #24406e; white-space: nowrap; min-width: 0; } .s3-spd2 span { display: block; font-size: 18px; } .s3-spd2 .on { background: #e0732a; border-color: #e0732a; color: #fff; }
+.s3-fab { position: fixed; left: 12px; bottom: 12px; z-index: 40; } .s3-fabb { border: 2px solid #e0732a; background: #fff; color: #b04f12; border-radius: 99px; padding: 8px 15px; font-size: 15px; box-shadow: 0 3px 12px rgba(20,40,80,.25); } .s3-fabp { position: absolute; left: 0; bottom: 54px; width: min(360px, calc(100vw - 24px)); box-sizing: border-box; background: #fff; border: 2px solid #ccd8ee; border-radius: 16px; padding: 12px 14px; box-shadow: 0 8px 28px rgba(20,40,80,.3); } .s3-fabp[hidden] { display: none; } .s3-fabp p { margin: 0 0 8px; font-weight: 700; color: #24406e; } .s3-fabp .ms-pri { margin: 10px 0 0; }
+#s3Area { padding-bottom: 76px; }
+@media (min-width: 700px) { .s3-spd2 button { font-size: 14px; padding: 8px 2px; } .s3-fabb { font-size: 18px; padding: 10px 20px; } }
+
 /* == styles/pet.css == */
 /* コラドンと なかまたち (engine/pet.js) と 毎日の ミッション (engine/coin.js) */
 .coin-toast { width: max-content; max-width: 88vw; box-sizing: border-box; }

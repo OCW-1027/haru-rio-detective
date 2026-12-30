@@ -37509,11 +37509,12 @@ const VoicePack = (function () {
     try { A.playbackRate = rate || 1; A.preservesPitch = true; } catch (e) {}
     const fail = () => { if (me.dead) return; me.dead = true; clearInterval(me.w); cur = null; try { A.onended = A.onerror = null; A.pause(); } catch (e) {} if (fallback) fallback(); else if (onEnd) onEnd(); };
     const p = A.play();
-    if (p && p.catch) p.catch(fail);
+    if (p && p.catch) p.catch(() => { if (!me.paused) fail(); });
     // 読み込みが 止まった (通信が 遅い・切れた) ときは 4秒で あきらめて ブラウザ音声へ — リスニングが 固まらない
     let last = -1, still = 0;
     me.w = setInterval(() => {
       if (me.dead || cur !== me || A.ended) { clearInterval(me.w); return; }
+      if (me.paused) { still = 0; return; }
       if (A.currentTime === last) still++; else still = 0;
       last = A.currentTime;
       if (still >= 4) fail();
@@ -37522,8 +37523,13 @@ const VoicePack = (function () {
   }
   // 再生中の 速さを その場で 変える (f = 新しい 速さ / 今の 速さ)
   function rescale(f) { if (!A || !cur || !(f > 0)) return; try { A.playbackRate = Math.max(0.5, Math.min(2, A.playbackRate * f)); } catch (e) {} }
+  // 一時停止 → その 場所から 再開。戻す・進む (秒)。今 どこか { t, d }
+  function pause() { if (!cur || !A) return false; cur.paused = true; try { A.pause(); } catch (e) {} return true; }
+  function resume(rate) { if (!cur || !cur.paused || !A) return false; cur.paused = false; try { if (rate) A.playbackRate = rate; const p = A.play(); if (p && p.catch) p.catch(() => {}); } catch (e) { return false; } return true; }
+  function seek(sec) { if (!cur || !A) return false; try { A.currentTime = Math.max(0, Math.min((A.duration || 1e9) - 0.1, A.currentTime + sec)); } catch (e) { return false; } return true; }
+  const pos = () => (cur && A ? { t: A.currentTime || 0, d: A.duration || 0, paused: !!cur.paused, rate: A.playbackRate } : null);
   setTimeout(load, 1500);   // 첫 화면이 뜬 다음에 (목록 200KB)
-  return { key: key, has: has, play: play, stop: stop, rescale: rescale, _ready: () => !!keys, _reload: load };
+  return { key: key, has: has, play: play, stop: stop, rescale: rescale, pause: pause, resume: resume, seek: seek, pos: pos, _ready: () => !!keys, _reload: load };
 })();
 
 ;
