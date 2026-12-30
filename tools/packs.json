@@ -365,6 +365,7 @@
   ],
   "pet": [
    "data/pet-data.js",
+   "engine/pet-care.js",
    "engine/pet.js"
   ]
  },

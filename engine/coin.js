@@ -33,8 +33,8 @@ const Coin = (function () {
     return o;
   }
   const M = {
-    math: { t: '算数 10問 正解', s: '中学受験 算数・計算・ラダー など', go: () => juken('cday:ms') },
-    sci: { t: '理科 10問 正解', s: '中学受験 理科・実験室・天気 など', go: () => juken('rday') },
+    math: { t: '算数 10問 正解', s: '算数コーナー・計算・ラダー など', go: () => juken('cday:ms') },
+    sci: { t: '理科 10問 正解', s: '理科コーナー・実験室・天気 など', go: () => juken('rday') },
     jp: { t: '国語 10問 正解', s: 'うっかり チェック・ことば・漢検 など', go: () => juken('cday:kk') },
     soc: { t: '社会 10問 正解', s: '地理・歴史・公民・世界の 国 など', go: () => juken('cday:so') },
     eng: { t: '英語 10問 正解', s: '英検 道場・Season 3 など', go: () => Eiken.open() },
@@ -67,6 +67,7 @@ const Coin = (function () {
     const g = grpOf(area), o = day(), d = D(); o.ar[g] = (o.ar[g] || 0) + 1;
     const base = g === 'math' || g === 'sci' ? 2 : 1; add(o.ar[g] > FULL ? (base === 2 ? 1 : o.ar[g] % 2) : base);
     step(g, 1);
+    if (d.gard) d.gard.forEach(g => { if (g.n < g.need) { g.n++; if (g.n === g.need) toast('🌾', 'はたけの 作物が みのった!', 'しゅうかくして あげよう'); } });
     if (d.trip && d.trip.n < d.trip.need) { d.trip.n++; if (d.trip.n === d.trip.need) toast('🛬', 'おでかけから 帰って きた!', 'おうちで むかえて あげよう'); }
   }
   // 復習の 正解: was = 前に まちがえた 問題を 直せた → コイン +1 (合わせて 3)

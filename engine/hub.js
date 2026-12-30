@@ -74,14 +74,14 @@ const Hub = (function () {
     add({ id: 'world', cat: 'mission', grp: 'シーズン1', img: KORADON, name: 'コラドン航空 世界追跡', sub: () => '怪盗を 追って 世界を 飛ぼう · 解決 ' + cnt(safe(() => v2().world.cleared)) + '/6', go: () => WorldChase.open() });
     add({ id: 'lab', cat: 'mission', grp: 'シーズン1', icon: '🧪', name: 'ラボ探偵', sub: () => '実験で トリックを 見ぬけ · 解決 ' + cnt(safe(() => v2().lab.cleared)) + '/' + safe(() => LabDetective._cases.length, 5), go: () => LabDetective.open() });
     // 道場
-    add({ id: 'juken', cat: 'dojo', icon: '📚', name: '4教科 道場 (国・算・社・理)', sub: () => '中学受験 国語・算数・社会・理科 · 一問一答 1,270問 + 算数 101の 型・計算は 毎回 新しい · まちがいノート', go: () => Juken.open() });
+    add({ id: 'juken', cat: 'dojo', icon: '📚', name: '4教科 道場', sub: () => '中学受験 国語・算数・社会・理科 · 一問一答 1,270問 + 算数 101の 型・計算は 毎回 新しい · まちがいノート', go: () => Juken.open() });
     add({ id: 'eiken', cat: 'dojo', icon: '🥋', name: '英検道場', sub: () => '2級・準1級 単語・リスニング・作文・模試50回', go: () => Eiken.open() });
     add({ id: 'kanken', cat: 'dojo', icon: '🈴', name: '漢検道場', sub: () => { const k = safe(() => Kanken.stats(), null); return k && k.solved ? k.name + ' 覚えた ' + k.mastered + '/' + k.total + '字' + (k.best != null ? ' · 模試 ' + k.best + '点' : '') : '10級〜1級 · 書き順・手書き・本番形式'; }, go: () => Kanken.open() });
     add({ id: 'indian', cat: 'dojo', icon: '🇮🇳', name: 'インド式 計算道場', sub: () => { const d = safe(() => v2().indian.t, {}) || {}; const n = safe(() => IM.T.length, 26); return n + 'の ワザ · ★ ' + Object.keys(d).reduce((a, k) => a + (d[k].stars || 0), 0) + '/' + n * 3; }, go: () => IndianMath.open() });
     add({ id: 'mathworld', cat: 'dojo', icon: '🌏', name: '世界の 算数道場', sub: () => '中学・高校 数学ラダー · シンガポール式・ロシア式', go: () => MathWorld.open() });
     // 気象予報士への道
     add({ id: 'wxlab', cat: 'wx', icon: '🗺️', name: '天気図 実技道場', sub: () => { const s = safe(() => WxLab.stats(), null); return '等圧線・前線・高層天気図・本物の 天気図' + (s && s.done ? ' · ' + s.done + 'モジュール 挑戦' : ''); }, go: () => WxLab.open() });
-    add({ id: 'wxc', cat: 'wx', img: KORARIN, name: 'お天気予報チャレンジ', sub: () => '本物の データで あしたを 予報 · 記録 ' + ((safe(() => v2().wx.done, []) || []).length) + '回', go: () => WeatherChallenge.open() });
+    add({ id: 'wxc', cat: 'wx', img: KORARIN, name: 'お天気予報 チャレンジ', sub: () => '本物の データで あしたを 予報 · 記録 ' + ((safe(() => v2().wx.done, []) || []).length) + '回', go: () => WeatherChallenge.open() });
     add({ id: 'weaLearn', cat: 'wx', icon: '📚', name: '気象 試験対策', sub: () => '気象予報士 試験の 学習資料', go: () => openWeaLearn() });
     add({ id: 'case_wea2', cat: 'wx', icon: '🌦', name: '事件ファイル 気象予報士', sub: () => { const c = cases().find(x => x.tab === 'wea'); return '天気の なぞを 解く 事件 · ' + countCleared(c.cleared, c.total) + '/' + c.total; }, go: () => openList('wea', '🌦 気象予報士') });
     // 学習室
@@ -142,7 +142,7 @@ const Hub = (function () {
   // コラドンと なかまたち: 今日の 3ミッションと 精霊の ようす
   function petCard() {
     const d = Coin.D(), p = d.cur, m = Coin.day(), f = Coin.fruits(), sp = p && ((p.kd !== 'mix' && PetArt.SP[p.kd]) || p.sp), tr = d.trip;
-    const msg = !p ? '精霊の たまごを 育てよう!' : tr ? (tr.n >= tr.need ? '🛬 帰って きたよ! むかえて あげて' : '🧳 おでかけ中 · あと ' + (tr.need - tr.n) + '問で 帰る') : f ? 'ちしきの 実が ' + f + 'こ ある! あげに 行こう' : m.b ? '今日も ありがとう! また あしたね' : 'ミッションを クリアして 実を もらおう';
+    const msg = !p ? '精霊の たまごを 育てよう!' : d.care ? '🏫 ほいくえんで 待って いるよ' : p.ill ? '💊 お薬を 待って いるよ' : tr ? (tr.n >= tr.need ? '🛬 帰って きたよ! むかえて あげて' : '🧳 おでかけ中 · あと ' + (tr.need - tr.n) + '問で 帰る') : f ? 'ちしきの 実が ' + f + 'こ ある! あげに 行こう' : m.b ? '今日も ありがとう! また あしたね' : 'ミッションを クリアして 実を もらおう';
     return '<section class="hub-pet"><button class="hub-pet-l" id="hubPet"><span class="hub-pet-a">' + PetArt.draw({ sp: sp || PetArt.SP.kd, st: p ? p.st : 0, form: p && p.st === 4 ? p.form : '', eq: p && p.st >= 2 ? p.eq : {}, mood: p && p.sl ? 'sleep' : 'open' }, 104) + '</span><span class="hub-pet-t"><small>コラドンと なかまたち</small><b>' + (p ? esc(p.nm) : 'たまごが 待って いる') + '</b><em>' + msg + '</em><i>🪙 ' + d.coin + (Coin.streak() ? '　🔥 ' + Coin.streak() + '日' : '') + '</i></span></button><div class="cm">' + Coin.missionHtml() + '</div></section>';
   }
 

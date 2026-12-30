@@ -154,7 +154,7 @@
 .jk-tip p { margin: 4px 0 0; font-size: 14px; line-height: 1.85; }
 @media (max-width: 420px) {
   .jk-icons { grid-template-columns: repeat(2, 1fr); }
-  .jk-bar { grid-template-columns: 78px 1fr 58px; }
+  .jk-bar { grid-template-columns: 96px 1fr 50px; }
   .jk-radar { flex-direction: column; }
   .jk-radar svg { width: 80%; }
 }
