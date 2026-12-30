@@ -6280,6 +6280,10 @@ details.sl-law[open] > summary { margin-bottom: 4px; }
 .sl-bub { animation: slBub 1.4s ease-in infinite; }
 @keyframes slBub { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-70px); opacity: 0; } }
 
+.sl-cups { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; } .sl-cup { background: #f4f8f2; border-radius: 12px; padding: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; } .sl-cup b { grid-column: 1 / 3; text-align: center; font-size: 14px; } .sl-cup button { border: 2px solid #c8d8c8; background: #fff; border-radius: 9px; padding: 7px 2px; font-size: 13px; font-family: inherit; color: #8a9a8a; white-space: nowrap; } .sl-cup button.on, .sl-cup button:last-child { background: #e2f3df; border-color: #5aa04a; color: #245a1c; font-weight: 700; }
+.sl-exam { display: grid; grid-template-columns: 44px 1fr; text-align: left; align-items: center; width: 100%; box-sizing: border-box; margin: 14px 0; padding: 13px 16px; border: 0; border-radius: 16px; background: linear-gradient(120deg, #2a6a9a, #3a8a6a); color: #fff; font-family: inherit; cursor: pointer; box-shadow: 0 4px 0 #1d4a6a; } .sl-exam span { grid-row: 1 / 3; font-size: 27px; } .sl-exam b { font-size: 16px; } .sl-exam small { font-size: 12.5px; opacity: .92; }
+#pageSciLab { word-break: keep-all; overflow-wrap: anywhere; line-break: strict; }
+
 /* == styles/juken.css == */
 /* 4教科 道場 (engine/juken.js) */
 .juken-page { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 0 56px; background: #f7f3e8; }
@@ -6480,6 +6484,11 @@ details.sl-law[open] > summary { margin-bottom: 4px; }
 .jk-grid9 { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; font-size: 26px; }
 .jk-grid9 span { min-width: 42px; text-align: center; background: #fbf9f3; border: 1px solid #e6dcc4; border-radius: 10px; padding: 6px 4px; font-weight: 800; }
 .jk-res .jk-big { text-align: center; }
+
+/* ── 大問・もぎテスト ── */
+.jk-stem { background: #f3f8fc; border-color: #c4d8e8; font-size: 15px; line-height: 1.95; } .jk-stem p { margin: 4px 0 8px; } .jk-tw { overflow-x: auto; margin: 6px 0; } .jk-tw .jk-tbl { min-width: 100%; white-space: nowrap; background: #fff; } .jk-tw th { background: #e4eef6; font-weight: 700; }
+.jk-clock { position: sticky; top: 0; z-index: 5; display: flex; justify-content: center; gap: 18px; align-items: baseline; background: #2a3a4a; color: #fff; border-radius: 14px; padding: 8px 14px; margin-bottom: 12px; } .jk-clock b { font-size: 21px; } .jk-clock.hot { background: #b03a2a; }
+.jk-mi { display: flex; align-items: center; gap: 8px; margin-top: 8px; } .jk-mi input { width: 150px; box-sizing: border-box; font-size: 21px; font-weight: 700; padding: 8px 12px; border: 2px solid #9ab8d0; border-radius: 12px; text-align: right; font-family: inherit; } .jk-mq.ok { border-color: #5aa04a; } .jk-mq.ng { border-color: #d0705a; } .jk-pt { color: #8a7a60; font-weight: 500; } .jk-opt.pick { border-color: #2a6a9a; background: #e2effa; } .jk-score b { font-size: 52px; line-height: 1.2; color: #c0504a; }
 
 /* == styles/world.css == */
 /* styles/world.css — コラドン航空 世界追跡 */

@@ -335,6 +335,7 @@
    "data/wx-gakka.js",
    "engine/wxlab.js",
    "engine/scilab.js",
+   "engine/scilab2.js",
    "engine/lab.js"
   ],
   "juken": [
@@ -347,6 +348,9 @@
    "engine/juken.js",
    "data/sansu-data.js",
    "data/sansu-data2.js",
+   "data/sansu-more.js",
+   "data/jikken-exam.js",
+   "data/daimon.js",
    "data/kokugo-data.js",
    "data/shakai-data.js",
    "engine/juken-plus.js"

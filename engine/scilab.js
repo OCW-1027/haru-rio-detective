@@ -134,7 +134,7 @@ const SciLab = (function () {
       const n = note(exp);
       if (n.p == null) { msg('まず 上で 予想を えらぼう'); sfx('wrong'); return; }
       const r = cur(); if (!r || typeof r === 'string') { msg(r || 'まだ 記録 できないよ'); sfx('wrong'); return; }
-      const add = Array.isArray(r) ? r : [r], key = JSON.stringify(add[0]); if (n.rows.some(x => JSON.stringify(x) === key)) { msg('同じ 条件は もう 記録したよ'); return; }
+      const add = Array.isArray(r) ? r : [r], had = n.rows.map(x => JSON.stringify(x)); if (add.every(x => had.indexOf(JSON.stringify(x)) >= 0)) { msg('同じ 条件は もう 記録したよ'); return; }
       add.forEach(x => n.rows.push(x)); while (n.rows.length > (s.cap || 14)) n.rows.shift(); save(); sfx('click'); msg('記録した! (' + n.rows.length + '件)', 1); renderRec(exp); checkNote(exp); if (s.onRec) s.onRec(n.rows);
     };
     renderRec(exp);
@@ -197,14 +197,14 @@ const SciLab = (function () {
   function head(e) { return '<div class="sl-top"><button class="sl-back" id="slHome">← 実験室</button><b>' + e.icon + ' ' + e.name + '</b><em>' + e.lv + '</em></div>'; }
   const law = body => '<details class="sl-law"><summary>📘 わかった こと (まとめ)</summary>' + body + '</details>';
   // 実験ページの 組み立て: ノート上 → 実験 → 記録 → ミッション → まとめ
-  function page(id, body, lawHtml) { const e = EXPS.find(x => x.id === id); frame(head(e) + nbTop(id) + '<div class="sl-card2"><b class="sl-h">🧪 実験</b>' + body + recBtn() + '</div><div class="sl-nb2" id="slNbRec"></div>' + missions(id) + law(lawHtml)); bindHome(); }
+  function page(id, body, lawHtml) { const e = EXPS.find(x => x.id === id); frame(head(e) + nbTop(id) + '<div class="sl-card2"><b class="sl-h">🧪 実験</b>' + body + recBtn() + '</div><div class="sl-nb2" id="slNbRec"></div>' + missions(id) + '<button class="sl-exam" id="slExam"><span>📝</span><b>この 実験の 入試問題に ちょうせん</b><small>数字が 毎回 変わる ・ くわしい 解き方つき</small></button>' + law(lawHtml)); bindHome(); $('slExam').onclick = () => { sfx('click'); stopAnim(); Pack.need(['juken'], () => { showPage('pageJuken'); Juken.go('jx:' + id); }); }; }
   const slider = (id, label, min, max, step, val, unit) => '<label class="sl-sl"><span>' + label + ' <b id="' + id + 'V">' + val + '</b>' + unit + '</span><input type="range" id="' + id + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '"></label>';
   const seg = (attr, opts, on) => '<div class="sl-seg">' + opts.map(o => '<button data-' + attr + '="' + o[0] + '"' + (o[0] === on ? ' class="on"' : '') + '>' + o[1] + '</button>').join('') + '</div>';
   function bindSeg(attr, f) { $('slArea').querySelectorAll('[data-' + attr + ']').forEach(b => b.onclick = () => { sfx('click'); $('slArea').querySelectorAll('[data-' + attr + ']').forEach(x => x.classList.toggle('on', x === b)); f(b.dataset[attr]); }); }
 
   function home() {
     const d = data();
-    let h = '<div class="sl-hero"><div class="sl-kicker">さわって 確かめる</div><h1>理科 実験室</h1><p>予想 → 実験 → 記録 → グラフ → 考察。本物の 理科室と 同じ 手順で、教科書の 「法則」を 自分の 手で 見つけよう。</p>' +
+    let h = '<div class="sl-hero"><div class="sl-kicker">さわって 確かめる</div><h1>理科 実験室</h1><p>予想 → 実験 → 記録 → グラフ → 考察。本物の 理科室と 同じ 手順で、教科書の 「法則」を 自分の 手で 見つけよう。どの 実験にも 入試問題が ついて いるよ。</p>' +
       '<div class="sl-steps"><span>🤔 予想</span>›<span>🧪 実験</span>›<span>📋 記録</span>›<span>📈 グラフ</span>›<span>🧠 考察</span></div></div>';
     ['物理', '化学', '生物', '地学'].forEach(g => {
       h += '<h2 class="sl-g">' + ({ 物理: '⚡ 物理', 化学: '⚗️ 化学', 生物: '🌱 生物', 地学: '🌏 地学' })[g] + '</h2><div class="sl-cards">';
@@ -764,5 +764,6 @@ const SciLab = (function () {
   const RUN = { circuit: circuit, lens: lens, refract: refract, pend: pend, slope: slope, chem: chem, moon: moon, sky: sky, induct: induct, neut: neut, transp: transp, sedi: sedi, dew: dew };
   function open() { showPage('pageSciLab'); home(); }
   function stats() { const d = data(); return { done: Object.keys(d.done).filter(k => MISS[k.split(':')[0]]).length, total: EXPS.length * 3, notes: Object.keys(d.nb).length }; }
-  return { open: open, stats: stats, stop: stopAnim, _lens: lensSVG, _circ: circSVG, _sun: sunPos, _snell: snell, _chem: chemMass, _slope: slopeCalc, _ph: neutPH, _dew: dewPoint, _sat: satVap, _ind: inductD };
+  const api = { EXPS: EXPS, MISS: MISS, NB: NB, RUN: RUN, $: $, r1: r1, r2: r2, page: page, seg: seg, bindSeg: bindSeg, slider: slider, bindNB: bindNB, mark: mark, later: later, snd: k => sfx(k) };
+  return { api: api, count: () => EXPS.length, openExp: id => { showPage('pageSciLab'); RUN[id] ? RUN[id]() : home(); }, open: open, stats: stats, stop: stopAnim, _lens: lensSVG, _circ: circSVG, _sun: sunPos, _snell: snell, _chem: chemMass, _slope: slopeCalc, _ph: neutPH, _dew: dewPoint, _sat: satVap, _ind: inductD };
 })();

@@ -197,3 +197,8 @@
 .jk-grid9 { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; font-size: 26px; }
 .jk-grid9 span { min-width: 42px; text-align: center; background: #fbf9f3; border: 1px solid #e6dcc4; border-radius: 10px; padding: 6px 4px; font-weight: 800; }
 .jk-res .jk-big { text-align: center; }
+
+/* ── 大問・もぎテスト ── */
+.jk-stem { background: #f3f8fc; border-color: #c4d8e8; font-size: 15px; line-height: 1.95; } .jk-stem p { margin: 4px 0 8px; } .jk-tw { overflow-x: auto; margin: 6px 0; } .jk-tw .jk-tbl { min-width: 100%; white-space: nowrap; background: #fff; } .jk-tw th { background: #e4eef6; font-weight: 700; }
+.jk-clock { position: sticky; top: 0; z-index: 5; display: flex; justify-content: center; gap: 18px; align-items: baseline; background: #2a3a4a; color: #fff; border-radius: 14px; padding: 8px 14px; margin-bottom: 12px; } .jk-clock b { font-size: 21px; } .jk-clock.hot { background: #b03a2a; }
+.jk-mi { display: flex; align-items: center; gap: 8px; margin-top: 8px; } .jk-mi input { width: 150px; box-sizing: border-box; font-size: 21px; font-weight: 700; padding: 8px 12px; border: 2px solid #9ab8d0; border-radius: 12px; text-align: right; font-family: inherit; } .jk-mq.ok { border-color: #5aa04a; } .jk-mq.ng { border-color: #d0705a; } .jk-pt { color: #8a7a60; font-weight: 500; } .jk-opt.pick { border-color: #2a6a9a; background: #e2effa; } .jk-score b { font-size: 52px; line-height: 1.2; color: #c0504a; }

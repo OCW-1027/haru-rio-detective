@@ -91,7 +91,7 @@ const Juken = (function () {
     scilad: { icon: '🔬', name: '理科・社会 ラダー', sub: '中学 歴史・地理・公民 / 理科 計算', go: () => MathWorld.open('sci') },
     socCase: { icon: '🏛', name: '社会科総合 事件ファイル', sub: '推理で 解く', go: () => Hub.openList('soc', '🏛 社会科総合') },
     heritage: { icon: '🌍', name: '世界遺産の旅', sub: '事件ファイル', go: () => Hub.openList('world', '🌍 世界遺産の旅') },
-    scilab: { icon: '🧪', name: '理科 実験室', sub: '13の 実験 · 予想→記録→グラフ→考察', go: () => SciLab.open() },
+    scilab: { icon: '🧪', name: '理科 実験室', sub: '25の 実験 + 入試問題 · 予想→記録→グラフ→考察', go: () => SciLab.open() },
     wxlab: { icon: '🗺️', name: '天気図 実技道場', sub: '前線・高層天気図', go: () => WxLab.open() },
     labd: { icon: '🔎', name: 'ラボ探偵', sub: '実験で トリックを 見ぬけ', go: () => LabDetective.open() },
     sciCase: { icon: '🔬', name: '科学探偵 事件ファイル', sub: '推理で 解く', go: () => Hub.openList('science', '🔬 科学探偵') },
@@ -254,7 +254,7 @@ const Juken = (function () {
     const it = cfg.items[Z.i], order = shuffle(it.opts.map((o, k) => k));
     let h = head(cfg.title, (Z.i + 1) + ' / ' + cfg.items.length + (cfg.sec ? ' ・ ⏱ <b id="jkT">' + cfg.sec + '</b>秒' : ''), cfg.back);
     h += '<div class="jk-prog"><i style="width:' + (Z.i / cfg.items.length * 100) + '%"></i></div>';
-    h += '<div class="jk-card jk-q" data-text="' + esc(it.q) + '">' + (it.tag ? '<div class="jk-tag">' + it.tag + '</div>' : '') + '<div class="jk-qt">' + esc(it.q).replace(/\n/g, '<br>') + '</div>' + sayBtn + (it.svg || '') + '</div><div class="jk-opts">';
+    h += (it.stem ? '<div class="jk-card jk-stem">' + it.stem + '</div>' : '') + '<div class="jk-card jk-q" data-text="' + esc((it.stemT || '') + it.q) + '">' + (it.tag ? '<div class="jk-tag">' + it.tag + '</div>' : '') + '<div class="jk-qt">' + esc(it.q).replace(/\n/g, '<br>') + '</div>' + sayBtn + (it.svg || '') + '</div><div class="jk-opts">';
     const key = it.num != null && !cfg.sec && D().inp !== 'sel';
     if (key) h += padHtml(it.unit); else order.forEach(k => { h += '<button class="jk-opt" data-k="' + k + '">' + esc(it.opts[k]) + '</button>'; });
     h += '</div><div id="jkFb"></div>';

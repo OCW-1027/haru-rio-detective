@@ -93,3 +93,7 @@ details.sl-law[open] > summary { margin-bottom: 4px; }
 @keyframes slFlame { to { transform: scaleY(1.15) scaleX(.92); } }
 .sl-bub { animation: slBub 1.4s ease-in infinite; }
 @keyframes slBub { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-70px); opacity: 0; } }
+
+.sl-cups { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; } .sl-cup { background: #f4f8f2; border-radius: 12px; padding: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; } .sl-cup b { grid-column: 1 / 3; text-align: center; font-size: 14px; } .sl-cup button { border: 2px solid #c8d8c8; background: #fff; border-radius: 9px; padding: 7px 2px; font-size: 13px; font-family: inherit; color: #8a9a8a; white-space: nowrap; } .sl-cup button.on, .sl-cup button:last-child { background: #e2f3df; border-color: #5aa04a; color: #245a1c; font-weight: 700; }
+.sl-exam { display: grid; grid-template-columns: 44px 1fr; text-align: left; align-items: center; width: 100%; box-sizing: border-box; margin: 14px 0; padding: 13px 16px; border: 0; border-radius: 16px; background: linear-gradient(120deg, #2a6a9a, #3a8a6a); color: #fff; font-family: inherit; cursor: pointer; box-shadow: 0 4px 0 #1d4a6a; } .sl-exam span { grid-row: 1 / 3; font-size: 27px; } .sl-exam b { font-size: 16px; } .sl-exam small { font-size: 12.5px; opacity: .92; }
+#pageSciLab { word-break: keep-all; overflow-wrap: anywhere; line-break: strict; }

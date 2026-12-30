@@ -1357,7 +1357,7 @@ const SciLab = (function () {
       const n = note(exp);
       if (n.p == null) { msg('まず 上で 予想を えらぼう'); sfx('wrong'); return; }
       const r = cur(); if (!r || typeof r === 'string') { msg(r || 'まだ 記録 できないよ'); sfx('wrong'); return; }
-      const add = Array.isArray(r) ? r : [r], key = JSON.stringify(add[0]); if (n.rows.some(x => JSON.stringify(x) === key)) { msg('同じ 条件は もう 記録したよ'); return; }
+      const add = Array.isArray(r) ? r : [r], had = n.rows.map(x => JSON.stringify(x)); if (add.every(x => had.indexOf(JSON.stringify(x)) >= 0)) { msg('同じ 条件は もう 記録したよ'); return; }
       add.forEach(x => n.rows.push(x)); while (n.rows.length > (s.cap || 14)) n.rows.shift(); save(); sfx('click'); msg('記録した! (' + n.rows.length + '件)', 1); renderRec(exp); checkNote(exp); if (s.onRec) s.onRec(n.rows);
     };
     renderRec(exp);
@@ -1420,14 +1420,14 @@ const SciLab = (function () {
   function head(e) { return '<div class="sl-top"><button class="sl-back" id="slHome">← 実験室</button><b>' + e.icon + ' ' + e.name + '</b><em>' + e.lv + '</em></div>'; }
   const law = body => '<details class="sl-law"><summary>📘 わかった こと (まとめ)</summary>' + body + '</details>';
   // 実験ページの 組み立て: ノート上 → 実験 → 記録 → ミッション → まとめ
-  function page(id, body, lawHtml) { const e = EXPS.find(x => x.id === id); frame(head(e) + nbTop(id) + '<div class="sl-card2"><b class="sl-h">🧪 実験</b>' + body + recBtn() + '</div><div class="sl-nb2" id="slNbRec"></div>' + missions(id) + law(lawHtml)); bindHome(); }
+  function page(id, body, lawHtml) { const e = EXPS.find(x => x.id === id); frame(head(e) + nbTop(id) + '<div class="sl-card2"><b class="sl-h">🧪 実験</b>' + body + recBtn() + '</div><div class="sl-nb2" id="slNbRec"></div>' + missions(id) + '<button class="sl-exam" id="slExam"><span>📝</span><b>この 実験の 入試問題に ちょうせん</b><small>数字が 毎回 変わる ・ くわしい 解き方つき</small></button>' + law(lawHtml)); bindHome(); $('slExam').onclick = () => { sfx('click'); stopAnim(); Pack.need(['juken'], () => { showPage('pageJuken'); Juken.go('jx:' + id); }); }; }
   const slider = (id, label, min, max, step, val, unit) => '<label class="sl-sl"><span>' + label + ' <b id="' + id + 'V">' + val + '</b>' + unit + '</span><input type="range" id="' + id + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '"></label>';
   const seg = (attr, opts, on) => '<div class="sl-seg">' + opts.map(o => '<button data-' + attr + '="' + o[0] + '"' + (o[0] === on ? ' class="on"' : '') + '>' + o[1] + '</button>').join('') + '</div>';
   function bindSeg(attr, f) { $('slArea').querySelectorAll('[data-' + attr + ']').forEach(b => b.onclick = () => { sfx('click'); $('slArea').querySelectorAll('[data-' + attr + ']').forEach(x => x.classList.toggle('on', x === b)); f(b.dataset[attr]); }); }
 
   function home() {
     const d = data();
-    let h = '<div class="sl-hero"><div class="sl-kicker">さわって 確かめる</div><h1>理科 実験室</h1><p>予想 → 実験 → 記録 → グラフ → 考察。本物の 理科室と 同じ 手順で、教科書の 「法則」を 自分の 手で 見つけよう。</p>' +
+    let h = '<div class="sl-hero"><div class="sl-kicker">さわって 確かめる</div><h1>理科 実験室</h1><p>予想 → 実験 → 記録 → グラフ → 考察。本物の 理科室と 同じ 手順で、教科書の 「法則」を 自分の 手で 見つけよう。どの 実験にも 入試問題が ついて いるよ。</p>' +
       '<div class="sl-steps"><span>🤔 予想</span>›<span>🧪 実験</span>›<span>📋 記録</span>›<span>📈 グラフ</span>›<span>🧠 考察</span></div></div>';
     ['物理', '化学', '生物', '地学'].forEach(g => {
       h += '<h2 class="sl-g">' + ({ 物理: '⚡ 物理', 化学: '⚗️ 化学', 生物: '🌱 生物', 地学: '🌏 地学' })[g] + '</h2><div class="sl-cards">';
@@ -1987,7 +1987,260 @@ const SciLab = (function () {
   const RUN = { circuit: circuit, lens: lens, refract: refract, pend: pend, slope: slope, chem: chem, moon: moon, sky: sky, induct: induct, neut: neut, transp: transp, sedi: sedi, dew: dew };
   function open() { showPage('pageSciLab'); home(); }
   function stats() { const d = data(); return { done: Object.keys(d.done).filter(k => MISS[k.split(':')[0]]).length, total: EXPS.length * 3, notes: Object.keys(d.nb).length }; }
-  return { open: open, stats: stats, stop: stopAnim, _lens: lensSVG, _circ: circSVG, _sun: sunPos, _snell: snell, _chem: chemMass, _slope: slopeCalc, _ph: neutPH, _dew: dewPoint, _sat: satVap, _ind: inductD };
+  const api = { EXPS: EXPS, MISS: MISS, NB: NB, RUN: RUN, $: $, r1: r1, r2: r2, page: page, seg: seg, bindSeg: bindSeg, slider: slider, bindNB: bindNB, mark: mark, later: later, snd: k => sfx(k) };
+  return { api: api, count: () => EXPS.length, openExp: id => { showPage('pageSciLab'); RUN[id] ? RUN[id]() : home(); }, open: open, stats: stats, stop: stopAnim, _lens: lensSVG, _circ: circSVG, _sun: sunPos, _snell: snell, _chem: chemMass, _slope: slopeCalc, _ph: neutPH, _dew: dewPoint, _sat: satVap, _ind: inductD };
+})();
+
+;
+/* == engine/scilab2.js == */
+/* engine/scilab2.js — 理科 実験室 第2弾: 中学入試に よく 出る 12実験 (SciLab.api に 足す)
+ * 物理: てこ・ばね・浮力・かっ車・電磁石   化学: 水の すがた・もののとけ方・気体の 発生・ものの 燃え方   生物: 発芽・だ液   地学: 地震
+ * 数値は 入試で 使われる モデル (浮力 = おしのけた 液の 重さ、P波 6km/秒・S波 3km/秒、石灰石 2.5g と 塩酸 50cm³ が ちょうど など)
+ */
+(function () {
+  const A = SciLab.api, { EXPS, MISS, NB, RUN, $, r1, r2, page, seg, bindSeg, slider, bindNB, mark, later, snd } = A;
+  const W = 380, svg = (h, s) => '<svg viewBox="0 0 ' + W + ' ' + h + '" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif"><rect width="' + W + '" height="' + h + '" fill="#fbfaf5"/>' + s + '</svg>';
+  const T = (x, y, s, o) => '<text x="' + x + '" y="' + y + '" font-size="' + ((o && o.s) || 11) + '" text-anchor="' + ((o && o.a) || 'middle') + '" fill="' + ((o && o.c) || '#26323d') + '" font-weight="' + ((o && o.w) || 700) + '">' + s + '</text>';
+  const L = (x1, y1, x2, y2, c, w, d) => '<line x1="' + r1(x1) + '" y1="' + r1(y1) + '" x2="' + r1(x2) + '" y2="' + r1(y2) + '" stroke="' + (c || '#3a3a4a') + '" stroke-width="' + (w || 2) + '"' + (d ? ' stroke-dasharray="' + d + '"' : '') + '/>';
+  const B = (x, y, w, h, f, st, rx) => '<rect x="' + r1(x) + '" y="' + r1(y) + '" width="' + r1(w) + '" height="' + r1(h) + '" rx="' + (rx == null ? 3 : rx) + '" fill="' + f + '" stroke="' + (st || 'none') + '"/>';
+  const sp = (k, v) => '<span>' + k + ' <b>' + v + '</b></span>', read = a => { $('slRead').innerHTML = a.join(''); }, fig = s => { $('slFig').innerHTML = s; }, FR = '<div class="sl-fig" id="slFig"></div><div class="sl-read" id="slRead"></div>';
+  const val = id => { const v = +$(id).value; $(id + 'V').textContent = v; return v; }, on = (ids, f) => ids.forEach(i => { $(i).oninput = f; });
+  // before: 同じ グループの この 実験の 前に 入れる (なければ 最後)
+  const add = (e, miss, nb, run) => { EXPS.push(e); MISS[e.id] = miss; NB[e.id] = nb; RUN[e.id] = run; };
+
+  // ───── てこ ─────
+  add({ id: 'lever', g: '物理', icon: '⚖️', name: 'てこの つり合い', sub: '支点からの きょりと 重さの きまりを 見つけよう', lv: '小6' },
+    ['左の 4番に 30g。右の 6番で つり合わせよう', '左の 6番に 20g。右の 3番で つり合わせよう', '左を 3番 40g の まま、右の 重さと 位置を 変えて 3通り つり合わせよう'],
+    { aim: '実験用てこが 水平に つり合う ときの きまりを 調べる', tools: ['実験用てこ', 'おもり (1こ 10g)', '記録用紙'],
+      pre: { q: '左右の うでの 長さが ちがう ところに おもりを つるして つり合わせる。支点から 遠い ほうの おもりは?', o: ['重く する', '軽く する', '同じ 重さに する'], a: 1 },
+      cols: [['a', '左 番'], ['w', '左 g'], ['m', '左 重さ×きょり'], ['b', '右 番'], ['v', '右 g'], ['n', '右 重さ×きょり']], gx: 'b', gy: 'v', grp: 'm', xl: '右の きょり (番)', yl: '右の 重さ (g)', gl: v => '左 ' + v, need: 3, xr: [0, 6], yr: [0, 120], xt: 6, yt: 6,
+      tip: '左を 3番 40g に 固定して、右の 位置を 1・2・3・4・6番と 変えて つり合う 重さを さがそう',
+      con: { q: '左を 変えない とき、つり合う 右の「きょり」と「重さ」の 関係は?', o: ['比例 (2倍なら 2倍)', '反比例 (2倍なら 半分)', '関係ない'], a: 1, why: 'つり合う とき 左の 重さ × きょり = 右の 重さ × きょり。左が 120 の ままなら、右は きょり 2 で 60g、3 で 40g、6 で 20g。かけた 答えが いつも 120 → 反比例。' } },
+    () => {
+      page('lever', FR + slider('slA', '左の 位置', 1, 6, 1, 3, ' 番') + slider('slP', '左の 重さ', 10, 60, 10, 40, ' g') + slider('slB', '右の 位置', 1, 6, 1, 2, ' 番') + slider('slQ', '右の 重さ', 10, 120, 10, 30, ' g'),
+        '<p><b>てこの きまり</b>: 左の 重さ × 支点からの きょり = 右の 重さ × 支点からの きょり (この かけ算を <b>モーメント</b> と いう)。</p><p>おもりが いくつも ある ときは、左回りの 合計 = 右回りの 合計。</p><p><b>棒を ささえる 力</b>: 上向きの 力の 合計 = 下向きの 力の 合計。支点に かかる 力も わすれずに。</p><p>身近な 例: はさみ (支点が 中)・せんぬき (作用点が 中)・ピンセット (力点が 中)。</p>');
+      const set = new Set(); let last = null;
+      const upd = () => { const a = val('slA'), w = val('slP'), b = val('slB'), v = val('slQ'), m = a * w, n = b * v, th = Math.max(-14, Math.min(14, (n - m) / 14)), ok = m === n; last = { a: a, w: w, m: m, b: b, v: v, n: n };
+        const cx = 190, cy = 60, R = Math.PI / 180, P = (d, y) => [cx + d * Math.cos(th * R) - y * Math.sin(th * R), cy + d * Math.sin(th * R) + y * Math.cos(th * R)], hang = (d, g, c) => { const p = P(d, 0), k = g / 10; let s = L(p[0], p[1], p[0], p[1] + 14, '#7a7a8a', 1.5); for (let i = 0; i < k; i++) s += B(p[0] - 11, p[1] + 14 + i * 9.6, 22, 9, c, '#5a4a2a', 2); return s + T(p[0], p[1] + 28 + k * 9.6, g + 'g', { s: 12 }); };
+        let s = '<path d="M176,206 L204,206 L194,62 L186,62 Z" fill="#8a9ab0"/>' + B(150, 204, 80, 10, '#6a7a90') + '<g transform="rotate(' + r2(th) + ' ' + cx + ' ' + cy + ')">' + B(24, 52, 332, 16, '#e8d2a0', '#a07a3a', 4) + [-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6].map(k => T(cx + k * 26, 64, Math.abs(k), { s: 11, c: '#6a4a1a' })).join('') + '</g>' + '<circle cx="190" cy="60" r="7" fill="#d0382a"/>' + hang(-a * 26, w, '#e0a040') + hang(b * 26, v, '#5a9ad0') + T(190, 30, ok ? '⭕ つり合った!' : n > m ? '右に かたむく ↘' : '↙ 左に かたむく', { s: 15, c: ok ? '#2f8a4f' : '#d0382a' });
+        fig(svg(220, s)); read([sp('左', w + 'g × ' + a + ' = ' + m), sp('右', v + 'g × ' + b + ' = ' + n), '<span><b style="color:' + (ok ? '#2f8a4f' : '#d0382a') + '">' + (ok ? 'つり合って いる' : 'つり合って いない') + '</b></span>']);
+        if (ok && a === 4 && w === 30 && b === 6) mark('lever', 0); if (ok && a === 6 && w === 20 && b === 3) mark('lever', 1); if (ok && a === 3 && w === 40) { set.add(b); if (set.size >= 3) mark('lever', 2); } };
+      on(['slA', 'slP', 'slB', 'slQ'], upd); bindNB('lever', () => (last.m === last.n ? last : 'つり合った ときだけ 記録できるよ')); upd();
+    });
+
+  // ───── ばね ─────
+  add({ id: 'spring', g: '物理', icon: '🪀', name: 'ばねの のび', sub: '直列・並列で のび方は どう 変わる?', lv: '小6' },
+    ['1本の ばねを ちょうど 5cm のばそう', '直列 2本で、全体の のびを 12cm に しよう', '並列 2本で、1本の とき 30g と 同じ のびに しよう'],
+    { aim: 'おもりの 重さと ばねの のびの 関係、つなぎ方に よる ちがいを 調べる', tools: ['ばね 2本 (自然の 長さ 10cm・10g で 1cm のびる)', 'おもり', 'ものさし', 'スタンド'],
+      pre: { q: '同じ ばね 2本を 並列に して 同じ おもりを つるすと、のびは 1本の ときの?', o: ['2倍', '同じ', '半分'], a: 2 },
+      cols: [['m', 'つなぎ方'], ['w', '重さ g'], ['e', '1本の のび cm'], ['t', '全体の のび cm']], gx: 'w', gy: 't', grp: 'm', xl: 'おもりの 重さ (g)', yl: '全体の のび (cm)', gl: v => v, need: 5, xr: [0, 100], yr: [0, 20], yt: 4,
+      tip: 'つなぎ方を 1つ 決めて 重さを 変え、つぎに つなぎ方を 変えて くらべよう',
+      con: { q: 'グラフから わかる ことは?', o: ['のびは 重さに 比例し、直列は 2倍・並列は 半分に なる', 'のびは 重さに 関係ない', '直列も 並列も 同じ のびに なる'], a: 0, why: 'ばねの のびは 重さに 比例 (フックの 法則)。直列では どちらの ばねにも 全部の 重さが かかる → 全体の のびは 2倍。並列では 重さを 半分ずつ 分ける → のびは 半分。' } },
+    () => {
+      let mode = '1本', last = null; page('spring', seg('m', [['1本', '1本'], ['直列', '直列 2本'], ['並列', '並列 2本']], '1本') + FR + slider('slW', 'おもり', 0, 100, 10, 20, ' g'),
+        '<p><b>のび = 重さに 比例</b>。ばねの 長さ = 自然の 長さ + のび。問題が「長さ」を 聞いて いるか「のび」を 聞いて いるか、必ず 確かめる。</p><p><b>直列</b>: どの ばねにも 同じ 重さ。<b>並列</b>: 重さを 本数で 分ける。</p><p>ばねを 半分の 長さに 切ると、のびも 半分に なる (かたく なる)。</p>');
+      const upd = () => { const w = val('slW'), e = w / 10 / (mode === '並列' ? 2 : 1), t = mode === '直列' ? e * 2 : e; last = { m: mode, w: w, e: e, t: t }; const k = 5.4;
+        const coil = (x, y, len) => { let d = 'M' + x + ',' + y + ' l0,6'; const n = 9, st = (len - 12) / n; for (let i = 0; i < n; i++) d += ' l' + (i % 2 ? -18 : i ? 18 : 9) + ',' + r2(st); return '<path d="' + d + ' L' + x + ',' + r1(y + len) + '" fill="none" stroke="#5a7a9a" stroke-width="2.4" stroke-linejoin="round"/>'; };
+        let s = B(60, 8, 190, 9, '#8a6a4a'), bot; const y0 = 17, len = (10 + e) * k;
+        if (mode === '1本') { s += coil(150, y0, len); bot = y0 + len; } else if (mode === '直列') { const q = 0.62; s += coil(150, y0, len * q) + '<circle cx="150" cy="' + r1(y0 + len * q) + '" r="3" fill="#d0382a"/>' + coil(150, y0 + len * q, len * q); bot = y0 + len * q * 2; } else { s += coil(120, y0, len) + coil(180, y0, len) + L(116, y0 + len, 184, y0 + len, '#6a4a2a', 5); bot = y0 + len; }
+        const h = 10 + w * .34; s += w ? L(150, bot, 150, bot + 8, '#5a5a6a', 1.5) + B(150 - h * .7, bot + 8, h * 1.4, h, '#e0a040', '#8a5a1a') + T(150, bot + 12 + h / 2, w + 'g', { s: 11 }) : ''; s += T(300, 60, '1本の のび', { c: '#5a6a7a' }) + T(300, 80, r1(e) + ' cm', { s: 17, c: '#2e6fb8' }) + T(300, 112, '全体の のび', { c: '#5a6a7a' }) + T(300, 132, r1(t) + ' cm', { s: 17, c: '#d0382a' }) + T(300, 164, 'ばね 1本の 長さ', { c: '#5a6a7a' }) + T(300, 184, r1(10 + e) + ' cm', { s: 15 });
+        fig(svg(232, s)); read([sp('重さ', w + ' g'), sp('1本に かかる 重さ', w / (mode === '並列' ? 2 : 1) + ' g'), sp('全体の のび', r1(t) + ' cm')]); if (mode === '1本' && w === 50) mark('spring', 0); if (mode === '直列' && w === 60) mark('spring', 1); if (mode === '並列' && w === 60) mark('spring', 2); };
+      on(['slW'], upd); bindSeg('m', v => { mode = v; upd(); }); bindNB('spring', () => (last.w ? last : 'おもりを つるしてから 記録しよう')); upd();
+    });
+
+  // ───── 浮力 ─────
+  const LQ = { w: ['水', 1, 'rgba(110,170,230,.5)'], s: ['こい 食塩水', 1.2, 'rgba(150,190,200,.65)'], e: ['アルコール', .8, 'rgba(200,190,240,.5)'] }, OB = { al: ['アルミニウム', 270, '#c2cad4'], fe: ['鉄', 790, '#8a8f98'], wd: ['木', 60, '#c89858'] };
+  add({ id: 'buoy', g: '物理', icon: '🛟', name: '浮力', sub: '水に しずめると ばねばかりは 何g に なる?', lv: '小6' },
+    ['アルミニウムを 水に 半分 (50cm³) しずめて 浮力を はかろう', '木を 水に 入れて、うく 位置を 見つけよう', 'こい 食塩水で、120g の 浮力を 出そう'],
+    { aim: '物を 液体に しずめた ときの 浮力の 大きさが 何で 決まるかを 調べる', tools: ['ばねばかり', '同じ 形の 物体 (100cm³)', 'ビーカー', '水・食塩水・アルコール'],
+      pre: { q: '同じ 大きさの 鉄と アルミニウムを 全部 水に しずめる。浮力が 大きいのは?', o: ['鉄', 'アルミニウム', '同じ'], a: 2 },
+      cols: [['o', '物体'], ['q', '液体'], ['v', 'しずめた 体積 cm³'], ['r', 'ばねばかり g'], ['f', '浮力 g']], gx: 'v', gy: 'f', grp: 'q', xl: 'しずめた 体積 (cm³)', yl: '浮力 (g)', gl: v => v, need: 4, xr: [0, 100], yr: [0, 120], yt: 6,
+      tip: '水で 体積を 3つ、つぎに 液体を 変えて くらべよう。鉄と アルミニウムも くらべてね',
+      con: { q: '浮力の 大きさは 何に 等しい?', o: ['おしのけた 液体の 重さ', '物体の 重さ', 'しずめた 深さ'], a: 0, why: '浮力 = 物体が おしのけた 液体の 重さ = しずめた 体積 × 液体の 1cm³の 重さ (アルキメデスの 原理)。水なら 100cm³ で 100g。物体が 鉄でも アルミでも 同じ。全部 しずんだ あとは、深く しても 変わらない。' } },
+    () => {
+      let q = 'w', o = 'al', last = null; page('buoy', seg('o', [['al', 'アルミ 270g'], ['fe', '鉄 790g'], ['wd', '木 60g']], 'al') + seg('q', [['w', '💧 水'], ['s', '🧂 食塩水'], ['e', 'アルコール']], 'w') + FR + slider('slV', '下げる (しずめる 体積)', 0, 130, 10, 0, ' cm³'),
+        '<p><b>浮力 (g) = しずんだ 部分の 体積 (cm³) × 液体 1cm³の 重さ (g)</b></p><p>ばねばかりの 目もり = 物体の 重さ − 浮力。</p><p><b>うく とき</b>: 浮力 = 物体の 重さ。だから 60g の 木は 水なら 60cm³ だけ しずむ。食塩水なら 60 ÷ 1.2 = 50cm³。</p><p><b>台ばかり</b>の 目もりは、つるした まま しずめると 浮力の 分だけ ふえる。</p>');
+      const upd = () => { const d = val('slV'), ob = OB[o], lq = LQ[q], fl = ob[1] / lq[1], v = Math.min(100, d, fl), f = r1(v * lq[1]), rd = r1(Math.max(0, ob[1] - f)), afl = fl < 100 && d >= fl; last = { o: ob[0], q: lq[0], v: r1(v), r: rd, f: f };
+        const lv = 108, top = lv - 60 + Math.min(d, afl ? fl : 130) * .6, X = 100; let s = B(X - 10, 6, 20, 34, '#fff', '#5a6a7a', 4) + T(X + 16, 28, rd + ' g', { s: 16, a: 'start', c: '#d0382a' }) + L(X, 40, X, top, '#5a6a7a', 1.6, afl ? '3 3' : ''); s += '<path d="M40,84 L40,212 L160,212 L160,84" fill="none" stroke="#7a8a9a" stroke-width="2.5"/>' + B(X - 20, top, 40, 60, ob[2], '#4a4a5a', 3) + '<rect x="41" y="' + lv + '" width="118" height="103" fill="' + lq[2] + '"/>' + T(X, 206, lq[0], { c: '#2e5f8a' });
+        const bx = 262, bar = (x, h, c, t, n) => B(x - 22, 196 - h, 44, h, c) + T(x, 190 - h, n, { s: 12 }) + T(x, 210, t, { s: 10 }), k = 120 / Math.max(ob[1], 120); s += bar(bx - 48, ob[1] * k, '#b8bec8', '物体の 重さ', ob[1] + 'g') + bar(bx + 6, f * k, '#5a9ad0', '浮力', f + 'g') + bar(bx + 60, rd * k, '#e07a5a', 'はかり', rd + 'g') + (afl ? T(262, 30, '🛟 ういた! 浮力 = 重さ', { s: 13, c: '#2f8a4f' }) : '');
+        fig(svg(222, s)); read([sp('しずんだ 体積', r1(v) + ' cm³'), sp('浮力', f + ' g'), sp('ばねばかり', rd + ' g')]); if (o === 'al' && q === 'w' && v === 50) mark('buoy', 0); if (o === 'wd' && q === 'w' && afl) mark('buoy', 1); if (q === 's' && f === 120) mark('buoy', 2); };
+      on(['slV'], upd); bindSeg('o', v => { o = v; upd(); }); bindSeg('q', v => { q = v; upd(); }); bindNB('buoy', () => (last.v ? last : '液体に しずめてから 記録しよう')); upd();
+    });
+
+  // ───── かっ車 ─────
+  const PU = { a: ['定かっ車', 1], b: ['動かっ車', 2], c: ['動かっ車 2つ', 4] };
+  add({ id: 'pulley', g: '物理', icon: '🏗️', name: 'かっ車', sub: '力は 半分、ひく 長さは? 仕事の 原理', lv: '小6' },
+    ['動かっ車で 400g の 荷物を 20cm 持ち上げよう', 'おもり 400g を ちょうど 100g の 力で 持ち上げよう', '定かっ車で 力と 長さを 確かめよう (20cm 以上 上げる)'],
+    { aim: 'かっ車の 使い方と、ひく 力・ひく 長さの 関係を 調べる', tools: ['定かっ車', '動かっ車 (軽い もの)', 'ひも', 'ばねばかり', '荷物'],
+      pre: { q: '動かっ車を 1つ 使うと、ひもを ひく 長さは 荷物が 上がる 高さの?', o: ['半分', '同じ', '2倍'], a: 2 },
+      cols: [['m', 'かっ車'], ['w', '荷物 g'], ['F', 'ひく 力 g'], ['h', '上がった 高さ cm'], ['l', 'ひいた 長さ cm'], ['j', '力 × 長さ']], gx: 'l', gy: 'F', grp: 'w', xl: 'ひいた 長さ (cm)', yl: 'ひく 力 (g)', gl: v => v + 'g', need: 3, xr: [0, 120], yr: [0, 800], xt: 6, yt: 4,
+      tip: '荷物の 重さと 上げる 高さを 同じに して、3種類の かっ車を くらべよう',
+      con: { q: '同じ 荷物を 同じ 高さまで 上げた とき、「力 × ひいた 長さ」は?', o: ['どの かっ車でも 同じ', '定かっ車が いちばん 小さい', '動かっ車が いちばん 小さい'], a: 0, why: '力が 半分に なると、ひく 長さは 2倍。かけた 答え (仕事) は 変わらない = 仕事の 原理。荷物を ささえて いる ひもの 本数を 数えると、力 = 重さ ÷ 本数、長さ = 高さ × 本数。' } },
+    () => {
+      let k = 'a', last = null; page('pulley', seg('k', [['a', '定かっ車'], ['b', '動かっ車'], ['c', '動かっ車 2つ']], 'a') + FR + slider('slW', '荷物', 200, 800, 200, 400, ' g') + slider('slH', '上げる 高さ', 0, 30, 5, 0, ' cm'),
+        '<p><b>定かっ車</b>: 力の 向きだけ 変わる。力も 長さも 同じ。<b>動かっ車</b>: 荷物を 2本の ひもで ささえる → 力は 半分、長さは 2倍。</p><p>かっ車に 重さが ある ときは (荷物 + 動かっ車) ÷ 本数。</p><p><b>輪じく</b>も てこの 仲間: 半径 × 力 が つり合う。</p>');
+      const upd = () => { const w = val('slW'), h = val('slH'), n = PU[k][1], F = w / n, l = h * n; last = { m: PU[k][0], w: w, F: F, h: h, l: l, j: F * l }; const pu = (x, y, c) => '<circle cx="' + x + '" cy="' + y + '" r="16" fill="' + (c || '#dfe6ee') + '" stroke="#5a6a7a" stroke-width="2.5"/><circle cx="' + x + '" cy="' + y + '" r="3" fill="#3a3a4a"/>', up = h * 2.2, R = '#c8553d';
+        let s = B(30, 6, 250, 9, '#8a6a4a'); const load = (x, y) => L(x, y - 14, x, y, '#5a5a6a', 2) + B(x - 24, y, 48, 34, '#e0a040', '#8a5a1a') + T(x, y + 21, w + 'g', { s: 12 }), hand = (x, y) => T(x, y + 14, '✋', { s: 22 }) + T(x, y + 36, F + 'g', { s: 14, c: '#d0382a' });
+        if (n === 1) { const y = 150 - up; s += L(150, 15, 150, 40, '#5a6a7a') + pu(150, 46) + L(134, 46, 134, y - 14, R) + load(134, y) + L(166, 46, 166, 80 + up * .9, R) + hand(166, 80 + up * .9); }
+        else if (n === 2) { const y = 132 - up; s += L(74, 15, 74, y, R) + pu(90, y) + L(106, y, 106, 46, R) + L(122, 15, 122, 40, '#5a6a7a') + pu(122, 46) + L(138, 46, 138, 78 + up * 1.2, R) + hand(138, 78 + up * 1.2) + load(90, y + 30); }
+        else { const y = 132 - up; s += L(64, 15, 64, y, R) + pu(80, y) + L(96, y, 96, 46, R) + pu(112, 46) + L(128, 46, 128, y, R) + pu(144, y) + L(160, y, 160, 46, R) + pu(176, 46) + L(192, 46, 192, 74 + up * 1.3, R) + hand(192, 74 + up * 1.3) + L(80, y + 16, 144, y + 16, '#5a5a6a', 4) + load(112, y + 32) + L(112, 15, 112, 30, '#5a6a7a') + L(176, 15, 176, 30, '#5a6a7a'); }
+        s += T(310, 60, 'ささえる ひも', { c: '#5a6a7a' }) + T(310, 82, n + ' 本', { s: 18, c: R }) + T(310, 114, 'ひいた 長さ', { c: '#5a6a7a' }) + T(310, 136, l + ' cm', { s: 18, c: '#2e6fb8' }); fig(svg(226, s)); read([sp('ひく 力', F + ' g'), sp('ひいた 長さ', l + ' cm'), sp('力 × 長さ', F * l)]);
+        if (k === 'b' && w === 400 && h === 20) mark('pulley', 0); if (w === 400 && F === 100 && h > 0) mark('pulley', 1); if (k === 'a' && h >= 20) mark('pulley', 2); };
+      on(['slW', 'slH'], upd); bindSeg('k', v => { k = v; upd(); }); bindNB('pulley', () => (last.h ? last : '荷物を 持ち上げてから 記録しよう')); upd();
+    });
+
+  // ───── 電磁石 ─────
+  add({ id: 'emag', g: '物理', icon: '🧷', name: '電磁石', sub: 'まき数・電流・鉄しんで 強さは どう 変わる?', lv: '小5' },
+    ['クリップを 20こ 以上 つけよう', '鉄しんを ぬいて 強さを くらべよう', '電池 2こ 直列と 並列を くらべよう'],
+    { aim: '電磁石の 強さが 何で 決まるかを 調べる', tools: ['エナメル線の コイル (100回・200回)', '鉄しん', 'かん電池 1〜3こ', '電流計', 'クリップ'],
+      pre: { q: '電池を 2こ 並列に つなぐと、電池 1この ときと くらべて 電磁石は?', o: ['強く なる', 'ほとんど 同じ', '弱く なる'], a: 1 },
+      cols: [['n', 'まき数 回'], ['b', '電池'], ['c', '鉄しん'], ['I', '電流 A'], ['k', 'クリップ こ']], gx: 'I', gy: 'k', grp: 'n', xl: '電流 (A)', yl: 'クリップの 数', gl: v => v + '回', need: 4, xr: [0, 3], yr: [0, 40], xt: 6, yt: 4,
+      tip: '調べる 条件を 1つだけ 変えよう。まず まき数を 同じに して 電池の 数を 変える',
+      con: { q: '「まき数」と 強さの 関係を 調べる とき、同じに して おく ものは?', o: ['まき数', '電流と 鉄しん', '何も そろえなくて よい'], a: 1, why: '調べたい 条件だけを 変えて、ほかは そろえる (対照実験)。電磁石は 電流が 大きいほど・まき数が 多いほど 強い。電池の 向きを 逆に すると N極と S極が 入れかわる。' } },
+    () => {
+      let n = 100, b = '1', c = 1, last = null; const seen = {}; page('emag', seg('n', [['100', '100回まき'], ['200', '200回まき']], '100') + seg('b', [['1', '電池 1こ'], ['2s', '2こ 直列'], ['3s', '3こ 直列'], ['2p', '2こ 並列']], '1') + seg('c', [['1', '鉄しん あり'], ['0', '鉄しん なし']], '1') + FR,
+        '<p><b>強く する 方法</b>: ① 電流を 大きく する (電池を 直列に ふやす) ② まき数を ふやす ③ 鉄しんを 入れる。</p><p>まき数を くらべる ときは、エナメル線の <b>全体の 長さ</b>を 同じに する (線が 長いと 電流が へる から)。</p><p><b>極の 向き</b>: 電流の 向きに 右手の 4本の 指を 合わせると、親指の 向きが N極。</p>');
+      const upd = () => { const I = { 1: 1, '2s': 2, '3s': 3, '2p': 1 }[b], k = Math.round(I * n / 100 * 6 * (c ? 1 : .08)), bt = { 1: '1こ', '2s': '2こ 直列', '3s': '3こ 直列', '2p': '2こ 並列' }[b]; last = { n: n, b: bt, c: c ? 'あり' : 'なし', I: I, k: k };
+        let s = c ? B(92, 62, 190, 20, '#8a8f98', '#5a5f68', 4) : B(112, 64, 150, 16, '#f4efe4', '#c8b898', 4); const m = n === 200 ? 26 : 13; for (let i = 0; i < m; i++) { const x = 118 + i * (138 / m); s += '<path d="M' + r1(x) + ',56 q5,16 0,32" fill="none" stroke="#c86a2a" stroke-width="' + (n === 200 ? 3 : 4) + '"/>'; } s += '<path d="M118,56 L118,24 L30,24 L30,60 M256,56 L256,14 L20,14 L20,60" fill="none" stroke="#c86a2a" stroke-width="2"/>'; const nb = b === '1' ? 1 : +b[0]; for (let i = 0; i < nb; i++) { const p = b === '2p'; s += B(p ? 8 + i * 22 : 12, p ? 60 : 60 + i * 34, p ? 18 : 26, 32, '#3a7a4a', '#22502c', 3) + B(p ? 8 + i * 22 : 12, p ? 60 : 60 + i * 34, p ? 18 : 26, 8, '#d8b040'); }
+        const vis = Math.min(40, k); for (let i = 0; i < vis; i++) { const sd = i % 2, row = Math.floor(i / 2), x = (sd ? 282 : 92) + ((row % 4) - 1.5) * 13, y = 88 + Math.floor(row / 4) * 21; s += '<path d="M' + r1(x) + ',' + y + ' v14 a3.4,3.4 0 0 0 6.8,0 v-11 a2.3,2.3 0 0 0 -4.6,0 v9" fill="none" stroke="#5a7ab0" stroke-width="1.7"/>'; } s += T(92, 50, c ? 'N' : '', { s: 15, c: '#d0382a' }) + T(284, 50, c ? 'S' : '', { s: 15, c: '#2e6fb8' }) + T(190, 130, 'クリップ ' + k + ' こ', { s: 17 }) + T(190, 152, '電流 ' + I + ' A', { s: 13, c: '#2f8a4f' });
+        fig(svg(206, s)); read([sp('電流', I + ' A'), sp('まき数', n + '回'), sp('クリップ', k + 'こ')]); seen[b] = 1; if (k >= 20) mark('emag', 0); if (!c) mark('emag', 1); if (seen['2s'] && seen['2p']) mark('emag', 2); };
+      bindSeg('n', v => { n = +v; upd(); }); bindSeg('b', v => { b = v; upd(); }); bindSeg('c', v => { c = +v; upd(); }); bindNB('emag', () => last); upd();
+    });
+
+  // ───── 水の すがた ─────
+  const CP = 2000;   // 1分間に あたえる 熱 (cal)
+  function waterT(m, t) { let q = CP * t; const a = m * .5 * 20, b = m * 80, c = m * 100; if (q < a) return [-20 + q / (m * .5), '氷']; q -= a; if (q < b) return [0, '氷 + 水', q / b]; q -= b; if (q < c) return [q / m, '水']; return [100, '水 + 水蒸気 (ふっとう)']; }
+  add({ id: 'heat', g: '化学', icon: '🧊', name: '水の すがたと 温度', sub: '−20℃の 氷を あたため続けると グラフは?', lv: '小4' },
+    ['0℃の まま 温度が 上がらない 時間を 見つけよう', '100℃で ふっとう させよう', '氷を 200g に して、とけ終わる 時間を くらべよう'],
+    { aim: '氷を 一定の 強さで 熱した ときの 温度と すがたの 変化を 調べる', tools: ['くだいた 氷', 'ビーカー', '温度計', 'ヒーター (1分に 2000カロリー)', 'ふっとう石'],
+      pre: { q: '氷が とけて いる 間、温度は?', o: ['どんどん 上がる', '0℃の まま 変わらない', '下がる'], a: 1 },
+      cols: [['m', '氷 g'], ['t', '時間 分'], ['T', '温度 ℃'], ['s', 'すがた']], gx: 't', gy: 'T', grp: 'm', xl: '熱した 時間 (分)', yl: '温度 (℃)', gl: v => v + 'g', need: 6, xr: [0, 20], yr: [0, 100], xt: 5,
+      tip: '1分ごとに 記録しよう。温度が 変わらない ところに 注目!',
+      con: { q: '氷が とけて いる 間 温度が 上がらないのは なぜ?', o: ['熱が 氷を 水に 変える ために 使われる から', 'ヒーターが 止まる から', '氷が 熱を はね返す から'], a: 0, why: '0℃の 氷 1g を 0℃の 水に 変えるには 約 80 カロリーが 必要。その 間 温度は 変わらない (融点 0℃)。100℃でも 同じ ことが 起こる (沸点)。水が 氷に なると 体積は 約 1.1倍、水蒸気に なると 約 1700倍。' } },
+    () => {
+      let m = 100, last = null; page('heat', seg('m', [['100', '氷 100g'], ['200', '氷 200g']], '100') + FR + slider('slT', '熱した 時間', 0, 20, .5, 0, ' 分'),
+        '<p><b>固体 → 液体</b>: 融解 (0℃)。<b>液体 → 気体</b>: 沸騰 (100℃)・蒸発 (何℃でも 表面から)。</p><p><b>熱量 (カロリー) = 水の 重さ (g) × 上がった 温度 (℃)</b>。</p><p>ビーカーの 水から 出る あわは <b>水蒸気</b>。湯気は 水蒸気が 冷えて できた <b>小さな 水の つぶ</b> (液体)。</p>');
+      const upd = () => { const t = val('slT'), a = waterT(m, t), tp = r1(a[0]); last = { m: m, t: t, T: tp, s: a[1] }; const h = m === 200 ? 80 : 50, mix = a[2] || 0, ice = a[1] === '氷' ? 1 : a[1] === '氷 + 水' ? 1 - mix : 0;
+        let s = '<path d="M40,50 L40,170 L150,170 L150,50" fill="none" stroke="#7a8a9a" stroke-width="2.5"/>' + B(41, 169 - h, 108, h, ice === 1 ? 'rgba(210,232,248,.5)' : 'rgba(110,170,230,.55)', '', 0); for (let i = 0; i < Math.round(ice * (m / 100) * 8); i++) s += B(48 + (i % 4) * 25, 150 - Math.floor(i / 4) * 20 - (ice < 1 ? 10 : 0), 18, 16, 'rgba(240,250,255,.95)', '#9ac', 4); if (tp >= 100) for (let i = 0; i < 9; i++) s += '<circle cx="' + (54 + i * 11) + '" cy="' + (130 + (i * 17) % 32) + '" r="' + (3 + i % 3 * 2) + '" fill="rgba(255,255,255,.8)" stroke="#8ab"/>'; if (tp >= 100) s += T(95, 40, '♨️', { s: 24 });
+        s += B(30, 176, 130, 12, '#6a5a5a') + T(95, 206, '🔥 1分に 2000カロリー', { s: 10, c: '#a0502a' }); const X = v => 200 + v / 20 * 160, Y = v => 160 - (v + 20) / 120 * 130; s += B(200, 30, 160, 130, '#fff', '#d8e2ea', 0) + L(200, Y(0), 360, Y(0), '#9ac', 1, '3 3') + L(200, Y(100), 360, Y(100), '#e8a080', 1, '3 3') + T(194, Y(0) + 4, '0', { a: 'end', s: 9 }) + T(194, Y(100) + 4, '100', { a: 'end', s: 9 }) + T(280, 176, '時間 (0〜20分)', { s: 10 }); let d = ''; for (let u = 0; u <= t + 1e-9; u += .25) d += (d ? 'L' : 'M') + r1(X(u)) + ',' + r1(Y(waterT(m, u)[0])); s += '<path d="' + d + '" fill="none" stroke="#d0382a" stroke-width="2.5"/><circle cx="' + r1(X(t)) + '" cy="' + r1(Y(a[0])) + '" r="4.5" fill="#d0382a"/>' + T(280, 22, tp + ' ℃', { s: 17, c: '#d0382a' });
+        fig(svg(214, s)); read([sp('温度', tp + ' ℃'), sp('すがた', a[1]), sp('時間', t + ' 分')]); if (a[1] === '氷 + 水') mark('heat', 0); if (tp >= 100) mark('heat', 1); if (m === 200 && a[1] === '水') mark('heat', 2); };
+      on(['slT'], upd); bindSeg('m', v => { m = +v; upd(); }); bindNB('heat', () => last); upd();
+    });
+
+  // ───── もののとけ方 ─────
+  const SO = { salt: ['食塩', [35.5, 36, 36.5, 37, 38], '#7a8a9a'], bor: ['ホウ酸', [3, 5, 9, 15, 24], '#2e6fb8'], kno: ['硝酸カリウム', [13.3, 31.6, 63.9, 109.2, 168.8], '#b0742a'] };
+  add({ id: 'solub', g: '化学', icon: '🧂', name: 'ものの とけ方', sub: 'あたためて とかし、冷やすと 結しょうが 出る', lv: '小5' },
+    ['80℃の 水 100g に ホウ酸を とけるだけ とかそう (24g)', 'ホウ酸 25g の 水を 冷やして、結しょうを 15g 以上 出そう', '食塩 35g を 80℃から 0℃に 冷やしても ほとんど 出ない ことを 確かめよう'],
+    { aim: '水の 温度と、とける 量 (溶解度) の 関係を 調べる', tools: ['ビーカー', '電子てんびん', '湯せん・氷水', '温度計', 'ろうと・ろ紙'],
+      pre: { q: '水の 温度を 上げると、食塩の とける 量は?', o: ['大きく ふえる', 'ほとんど 変わらない', 'へる'], a: 1 },
+      cols: [['k', 'とかす 物'], ['w', '水 g'], ['T', '温度 ℃'], ['x', 'とける 限度 g'], ['p', '結しょう g']], gx: 'T', gy: 'x', grp: 'k', xl: '温度 (℃)', yl: 'とける 限度 (g)', gl: v => v, need: 5, xr: [0, 80], yr: [0, 200], xt: 4, yt: 4,
+      tip: '水 100g の まま、同じ 物で 温度を 5つ 記録 → 別の 物でも やって みよう',
+      con: { q: 'あたたかい 水よう液を 冷やして 結しょうを 取り出す 方法 (再結晶) が 向かない ものは?', o: ['食塩', 'ホウ酸', '硝酸カリウム'], a: 0, why: '食塩は 温度を 変えても とける 量が ほとんど 変わらない → 冷やしても 出ない。水を じょう発させて 取り出す。とける 量は 水の 量に 比例する (水が 2倍なら 2倍)。' } },
+    () => {
+      let k = 'bor', w = 100, last = null, hot = 0; page('solub', seg('k', [['bor', 'ホウ酸'], ['salt', '食塩'], ['kno', '硝酸カリウム']], 'bor') + seg('w', [['50', '水 50g'], ['100', '水 100g'], ['200', '水 200g']], '100') + FR + slider('slG', '入れる 量', 0, 180, 1, 10, ' g') + slider('slT', '水の 温度', 0, 80, 20, 20, ' ℃'),
+        '<p><b>溶解度</b>: 水 100g に とける 限度の 重さ。限度まで とけた 液 = <b>飽和水よう液</b>。</p><p><b>出て くる 結しょう = 入れた 量 − 冷やした 温度での 限度</b>。水が 100g で ない ときは、まず 限度を 水の 量に 合わせて 直す。</p><p><b>こさ (%)</b> = とけた 物 ÷ (水 + とけた 物) × 100。分母は 水だけでは ない!</p><p>水の 重さ + とかした 物の 重さ = 水よう液の 重さ (とけて 見えなく なっても 重さは なくならない)。</p>');
+      const upd = () => { const g = val('slG'), t = val('slT'), x = r1(SO[k][1][t / 20] * w / 100), ds = Math.min(g, x), p = r1(g - ds); last = { k: SO[k][0], w: w, T: t, x: x, p: p }; if (t === 80 && !p) hot = k + g + w; const h = 40 + w * .35; let s = '<path d="M46,40 L46,186 L166,186 L166,40" fill="none" stroke="#7a8a9a" stroke-width="2.5"/>' + B(47, 185 - h, 118, h, 'rgba(' + (t > 50 ? '230,160,130' : t > 10 ? '150,190,225' : '130,180,235') + ',.45)', '', 0); const n = Math.min(60, Math.ceil(p / 2)); for (let i = 0; i < n; i++) s += '<rect x="' + (52 + (i * 13) % 108) + '" y="' + (178 - Math.floor(i / 9) * 7) + '" width="7" height="7" fill="#fff" stroke="' + SO[k][2] + '" transform="rotate(' + (i * 31 % 60) + ' ' + (55 + (i * 13) % 108) + ' ' + (181 - Math.floor(i / 9) * 7) + ')"/>';
+        s += T(106, 32, t + ' ℃', { s: 16, c: t > 50 ? '#d0382a' : '#2e6fb8' }) + T(106, 204, p > 0 ? '結しょう ' + p + 'g' : 'すべて とけて いる', { s: 13, c: p > 0 ? '#b0502a' : '#2f8a4f' }); const X = v => 214 + v / 80 * 146, Y = v => 170 - Math.min(1, v / (k === 'kno' ? 180 : 40)) * 130; s += B(214, 40, 146, 130, '#fff', '#d8e2ea', 0) + '<path d="' + SO[k][1].map((v, i) => (i ? 'L' : 'M') + r1(X(i * 20)) + ',' + r1(Y(v))).join('') + '" fill="none" stroke="' + SO[k][2] + '" stroke-width="2.5"/><circle cx="' + r1(X(t)) + '" cy="' + r1(Y(SO[k][1][t / 20])) + '" r="4.5" fill="#d0382a"/>' + T(287, 186, '温度 0〜80℃', { s: 10 }) + T(287, 34, '水 100g に とける 量', { s: 10 }) + T(X(t) + (t > 50 ? -8 : 8), Y(SO[k][1][t / 20]) - 8, SO[k][1][t / 20] + 'g', { s: 11, a: t > 50 ? 'end' : 'start', c: '#d0382a' });
+        fig(svg(212, s)); read([sp('この 水に とける 限度', x + ' g'), sp('とけた', r1(ds) + ' g'), sp('結しょう', p + ' g'), sp('こさ', r1(ds / (w + ds) * 100) + ' %')]); if (k === 'bor' && t === 80 && w === 100 && g === 24) mark('solub', 0); if (k === 'bor' && g === 25 && p >= 15) mark('solub', 1); if (k === 'salt' && g === 35 && t === 0 && hot === k + g + w) mark('solub', 2); };
+      on(['slG', 'slT'], upd); bindSeg('k', v => { k = v; upd(); }); bindSeg('w', v => { w = +v; upd(); }); bindNB('solub', () => last); upd();
+    });
+
+  // ───── 気体の 発生 ─────
+  add({ id: 'gas', g: '化学', icon: '🫧', name: '気体の 発生', sub: '石灰石と 塩酸 — 過不足なく 反応する 量は?', lv: '小6' },
+    ['塩酸 50cm³ と ちょうど 反応する 石灰石の 重さを 見つけよう', '気体を 1200cm³ 出そう', '石灰石が とけ残る 条件を 作ろう'],
+    { aim: '石灰石の 重さと、発生する 二酸化炭素の 体積の 関係を 調べる', tools: ['石灰石', 'うすい 塩酸', '三角フラスコ', 'ガラス管', '水そうと メスシリンダー (水上置換)'],
+      pre: { q: '塩酸の 量を 変えずに 石灰石を どんどん ふやすと、気体は?', o: ['ずっと ふえる', 'とちゅうから ふえなく なる', 'へって いく'], a: 1 },
+      cols: [['a', '塩酸 cm³'], ['m', '石灰石 g'], ['v', '気体 cm³'], ['l', 'あまった もの']], gx: 'm', gy: 'v', grp: 'a', xl: '石灰石 (g)', yl: '二酸化炭素 (cm³)', gl: v => '塩酸 ' + v + 'cm³', need: 5, xr: [0, 6], yr: [0, 1500], xt: 6,
+      tip: '塩酸 50cm³ の まま、石灰石を 1g・2g・3g・4g… と ふやして 記録しよう',
+      con: { q: 'グラフが 折れ曲がった 点は 何を 表す?', o: ['石灰石と 塩酸が ちょうど 反応した 点', '石灰石が なくなった 点', '気体が 水に とけた 点'], a: 0, why: '折れ曲がりより 左 = 塩酸が あまる (気体は 石灰石に 比例)。右 = 石灰石が あまる (気体は 塩酸の 量で 決まり、もう ふえない)。塩酸を 2倍に すると、折れ曲がる 点も 2倍に なる。' } },
+    () => {
+      let last = null; page('gas', FR + slider('slA', 'うすい 塩酸', 25, 125, 25, 50, ' cm³') + slider('slM', '石灰石', .5, 6, .5, 1, ' g'),
+        '<p><b>石灰石 + 塩酸 → 二酸化炭素</b>。石灰水を 白く にごらせる。空気より 重く、水に 少し とける。集め方は 下方置換か 水上置換。</p><p><b>酸素</b>: 二酸化マンガン + 過酸化水素水 (オキシドール)。二酸化マンガンは 変化しない (しょくばい)。<b>水素</b>: 鉄・アルミニウム・亜鉛 + 塩酸。いちばん 軽い。<b>アンモニア</b>: 水に とても よく とける → 上方置換。</p><p><b>計算の こつ</b>: まず「ちょうど 反応する 組」を 見つけ、どちらが <b>足りない</b> かで 気体の 量を 決める。</p>');
+      const upd = () => { const a = val('slA'), m = val('slM'), mx = a / 20, u = Math.min(m, mx), v = Math.round(u * 240), lf = m > mx + 1e-9 ? '石灰石 ' + r1(m - mx) + 'g' : m < mx - 1e-9 ? '塩酸' : 'なし (ちょうど)'; last = { a: a, m: m, v: v, l: lf };
+        let s = '<path d="M66,60 L66,92 L34,160 Q30,172 42,172 L118,172 Q130,172 126,160 L94,92 L94,60 Z" fill="rgba(220,235,245,.5)" stroke="#7a8a9a" stroke-width="2.2"/>' + '<path d="M' + r1(38 + (125 - a) * .06) + ',' + r1(168 - a * .28) + ' L' + r1(122 - (125 - a) * .06) + ',' + r1(168 - a * .28) + ' L125,164 Q126,170 118,170 L42,170 Q33,170 35,164 Z" fill="rgba(240,220,140,.55)"/>'; for (let i = 0; i < Math.ceil(m); i++) s += '<path d="M' + (48 + i * 12) + ',168 l4,-9 l7,2 l1,7 z" fill="' + (i >= Math.floor(u) && m > mx ? '#b8b0a0' : '#ddd6c8') + '" stroke="#8a8070"/>'; for (let i = 0; i < Math.min(14, v / 70); i++) s += '<circle cx="' + (50 + i * 37 % 62) + '" cy="' + (160 - i * 23 % 40) + '" r="' + (2 + i % 3) + '" fill="#fff" stroke="#9ab"/>';
+        s += B(62, 50, 36, 12, '#a0522d') + '<path d="M80,50 L80,28 L210,28 L210,190 L250,190 L250,176" fill="none" stroke="#7a8a9a" stroke-width="4"/>' + B(196, 150, 160, 54, 'rgba(110,170,230,.35)', '#7a8a9a', 4); const H = 150, f = v / 1500 * H; s += B(238, 22, 60, H, 'rgba(110,170,230,.35)', '#7a8a9a', 6) + B(239, 22, 58, f, '#fffdf5', '', 5); for (let i = 0; i <= 5; i++) s += L(288, 22 + i * 30, 298, 22 + i * 30, '#5a6a7a', 1) + T(303, 26 + i * 30, i * 300, { s: 9, a: 'start', w: 400 }); s += T(268, 30 + Math.max(10, f / 2), v + ' cm³', { s: 13, c: '#d0382a' }) + T(80, 192, '塩酸 ' + a + 'cm³ + 石灰石 ' + m + 'g', { s: 10 });
+        fig(svg(210, s)); read([sp('二酸化炭素', v + ' cm³'), sp('あまった もの', lf)]); if (a === 50 && m === 2.5) mark('gas', 0); if (v === 1200) mark('gas', 1); if (m > mx) mark('gas', 2); };
+      on(['slA', 'slM'], upd); bindNB('gas', () => last); upd();
+    });
+
+  // ───── ものの 燃え方 ─────
+  add({ id: 'burn', g: '化学', icon: '🕯️', name: 'ものの 燃え方', sub: 'ふたを すると 何秒で 消える? 酸素は なくなる?', lv: '小6' },
+    ['ふたを して 火が 消えるまで 待とう', 'びんを 大きく して、燃える 時間を くらべよう', '上にも 下にも すき間を あけて、燃え続けさせよう'],
+    { aim: 'ろうそくが 燃え続ける 条件と、空気の 変化を 調べる', tools: ['集気びん (300・600・1200cm³)', 'ろうそく', 'ふた', '気体検知管', '石灰水', 'ねん土'],
+      pre: { q: 'ふたを した びんの 中で 火が 消えた あと、酸素は?', o: ['まったく なくなる', '少し へるが 残って いる', 'ふえる'], a: 1 },
+      cols: [['v', 'びん cm³'], ['t', '時間 秒'], ['o', '酸素 %'], ['c', '二酸化炭素 %'], ['f', '火']], gx: 't', gy: 'o', grp: 'v', xl: '時間 (秒)', yl: '酸素 (%)', gl: v => v + 'cm³', need: 5, xr: [0, 60], yr: [0, 25], xt: 6,
+      tip: '「ふたを する」で 時間を 進めながら 記録しよう',
+      con: { q: '燃えた 後の 空気を 石灰水と ふると?', o: ['白く にごる (二酸化炭素が ふえた)', '変わらない', '青く なる'], a: 0, why: 'ろうそくが 燃えると 酸素が 使われ (約 21% → 約 17%)、二酸化炭素が ふえる (約 0.04% → 約 3%)。ちっ素は 変わらない。酸素が まだ 残って いても、うすく なると 火は 消える。燃え続けるには 新しい 空気が 入れかわる 通り道が 必要。' } },
+    () => {
+      let v = 300, g = 'none', last = null; page('burn', seg('v', [['300', '小 300cm³'], ['600', '中 600cm³'], ['1200', '大 1200cm³']], '300') + seg('g', [['none', 'すき間 なし'], ['top', '上だけ'], ['bot', '下だけ'], ['both', '上と 下']], 'none') + FR + slider('slT', '時間', 0, 60, 5, 0, ' 秒'),
+        '<p>燃える ために 必要な もの: ① 燃える 物 ② <b>酸素</b> ③ 発火点より 高い 温度。1つ なくなると 消える。</p><p>あたたかい 空気は 上へ → 下から 新しい 空気が 入り、上から 出る (上下に すき間が あると よく 燃える)。</p><p>ろうそくの ほのお: <b>外えん</b> (いちばん 熱い)・<b>内えん</b> (すすで 明るい)・<b>えん心</b> (気体の ろう)。</p><p>鉄や マグネシウムが 燃えても 二酸化炭素は <b>出ない</b>。</p>');
+      const upd = () => { const t = val('slT'), life = { none: v / 30, top: v / 24, bot: v / 26, both: 1e9 }[g], x = g === 'both' ? .12 : Math.min(1, t / life), alive = t < life, o = r1(21 - 4 * (t ? x : 0)), c = r1(.04 + 3 * (t ? x : 0)); last = { v: v, t: t, o: o, c: c, f: alive ? '燃えて いる' : '消えた' };
+        const bw = { 300: 60, 600: 80, 1200: 104 }[v], bh = { 300: 90, 600: 118, 1200: 146 }[v], x0 = 110 - bw / 2, y0 = 190 - bh, gb = g === 'bot' || g === 'both', gt = g === 'top' || g === 'both'; let s = '<path d="M' + x0 + ',' + (190 - (gb ? 12 : 0)) + ' L' + x0 + ',' + y0 + ' M' + (x0 + bw) + ',' + y0 + ' L' + (x0 + bw) + ',' + (190 - (gb ? 12 : 0)) + '" stroke="#7a8a9a" stroke-width="3" fill="none"/>' + B(x0 + (gt ? bw * .45 : -4), y0 - 7, gt ? bw * .6 : bw + 8, 7, '#a08a6a') + B(30, 190, 160, 10, '#b08a5a') + B(104, 158, 12, 32, '#fff6e0', '#c8b080'); s += alive ? '<path d="M110,' + (156 - 22) + ' q11,14 0,24 q-11,-10 0,-24" fill="#ffb02a" stroke="#e0732a"/>' + (g === 'both' ? '<path d="M' + (x0 - 22) + ',184 q18,2 26,-4 M110,' + (y0 + 26) + ' q-4,-24 -14,-40" stroke="#5a9ad0" stroke-width="2.5" fill="none" stroke-dasharray="5 3"/>' + T(x0 - 26, 176, '空気', { s: 10, c: '#2e6fb8' }) : '') : '<path d="M110,154 q-8,-12 2,-22 q8,-10 -2,-24" stroke="#9a9aa0" stroke-width="2" fill="none"/>';
+        const by = (y, l, p, m, cl) => T(214, y + 4, l, { a: 'start', s: 11 }) + B(214, y + 10, 140, 13, '#e8edf2') + B(214, y + 10, 140 * p / m, 13, cl) + T(356, y + 4, p + '%', { a: 'end', s: 13, c: cl }); s += by(46, '酸素', o, 25, '#2e6fb8') + by(92, '二酸化炭素', c, 25, '#d0382a') + by(138, 'ちっ素など', r1(100 - o - c), 100, '#7a8a9a') + T(110, 20, alive ? '🔥 燃えて いる' : '💨 消えた', { s: 15, c: alive ? '#e0732a' : '#5a6a7a' });
+        fig(svg(208, s)); read([sp('時間', t + ' 秒'), sp('酸素', o + ' %'), sp('二酸化炭素', c + ' %')]); if (g === 'none' && !alive) mark('burn', 0); if (g === 'none' && v > 300 && !alive) mark('burn', 1); if (g === 'both' && t >= 60) mark('burn', 2); };
+      on(['slT'], upd); bindSeg('v', x => { v = +x; upd(); }); bindSeg('g', x => { g = x; upd(); }); bindNB('burn', () => (g === 'both' ? 'すき間を へらして くらべよう' : last)); upd();
+    });
+
+  // ───── 発芽 ─────
+  add({ id: 'germ', g: '生物', icon: '🌱', name: '種子の 発芽', sub: '条件を 1つだけ 変えて くらべる 対照実験', lv: '小5' },
+    ['「水」が 必要か 調べる 実験を 作ろう (水だけ ちがう 2つ)', '「空気」が 必要か 調べる 実験を 作ろう', '「光」は 必要? 光だけ 変えて 確かめよう'],
+    { aim: 'インゲンマメの 発芽に 必要な 条件を、対照実験で 調べる', tools: ['インゲンマメ 20つぶずつ', 'だっし綿', 'カップ', '冷蔵庫・箱', '水'],
+      pre: { q: '発芽に 必要で ない ものは?', o: ['水', '空気', '肥料'], a: 2 },
+      cols: [['c', 'カップ'], ['w', '水'], ['a', '空気'], ['T', '温度 ℃'], ['l', '光'], ['r', '発芽した %']], gx: 'T', gy: 'r', grp: 'c', xl: '温度 (℃)', yl: '発芽した 割合 (%)', gl: v => v, need: 4, xr: [0, 40], yr: [0, 100], xt: 4, cap: 20,
+      tip: 'A と B で ちがう 条件は 1つだけ! 2つ 以上 変えると、どれが 原因か わからない',
+      con: { q: 'A (水 あり・光 あり) と B (水 なし・光 なし) を くらべて「水が 必要」と 言える?', o: ['言える', '言えない (2つ 変えて いる)', 'A だけ 見れば 言える'], a: 1, why: '調べたい 条件だけを 変えて、ほかは すべて そろえる。これが 対照実験。発芽の 3条件は 水・空気・適当な 温度。光と 肥料は 発芽には いらないが、その 後の 成長には 必要。養分は 子葉 (でんぷん) から もらう。' } },
+    () => {
+      const S = { A: { w: 1, a: 1, T: 25, l: 1 }, B: { w: 0, a: 1, T: 25, l: 1 } }; let day = 0; const TP = { 5: 0, 15: 60, 25: 95, 35: 55 }, rate = c => (c.w && c.a ? TP[c.T] : 0);
+      const ctl = k => '<div class="sl-cup"><b>カップ ' + k + '</b>' + [['w', '💧 水'], ['a', '💨 空気'], ['l', '☀ 光']].map(x => '<button data-c="' + k + x[0] + '">' + x[1] + '</button>').join('') + '<button data-c="' + k + 'T">🌡 <span></span>℃</button></div>';
+      page('germ', '<div class="sl-cups">' + ctl('A') + ctl('B') + '</div>' + FR + '<div class="sl-sw"><button class="sl-act" id="slGo">⏩ 7日 すすめる</button><button class="sl-act ghost" id="slRe">まき直す</button></div>',
+        '<p><b>発芽の 3条件</b>: 水・空気・適当な 温度。水に しずめると 空気が 足りず 発芽しない。冷蔵庫では 温度が 低くて 発芽しない。</p><p>冷蔵庫の 中は 暗い → くらべる 方にも <b>箱を かぶせて 暗く する</b> (光の 条件を そろえる)。</p><p><b>有はい乳種子</b>: イネ・トウモロコシ・カキ (養分は はい乳)。<b>無はい乳種子</b>: インゲンマメ・ヒマワリ・アサガオ (養分は 子葉)。</p>');
+      const upd = () => { ['A', 'B'].forEach(k => ['w', 'a', 'l', 'T'].forEach(z => { const b = document.querySelector('[data-c="' + k + z + '"]'); if (z === 'T') b.querySelector('span').textContent = S[k].T; else b.className = S[k][z] ? 'on' : ''; }));
+        const cup = (k, x) => { const c = S[k], r = rate(c), n = Math.round(r / 100 * 6); let s = B(x, 26, 160, 160, c.l ? '#fffbe6' : '#4a5064', '#d8d2c0', 10) + T(x + 80, 44, k, { s: 16, c: c.l ? '#26323d' : '#fff' }); s += '<path d="M' + (x + 24) + ',100 L' + (x + 34) + ',172 L' + (x + 126) + ',172 L' + (x + 136) + ',100" fill="rgba(255,255,255,.5)" stroke="#8a9aaa" stroke-width="2"/>'; if (c.w) s += c.a ? B(x + 32, 152, 96, 20, 'rgba(110,170,230,.5)', '', 2) : '<path d="M' + (x + 26) + ',112 L' + (x + 34) + ',171 L' + (x + 126) + ',171 L' + (x + 134) + ',112 Z" fill="rgba(110,170,230,.55)"/>'; s += B(x + 34, 146, 92, 12, '#fff', '#dde', 5); for (let i = 0; i < 6; i++) { const X = x + 42 + i * 15; if (day && i < n) s += '<path d="M' + X + ',146 q-3,-14 0,-' + (20 + i % 3 * 5) + '" stroke="#5aa04a" stroke-width="2.5" fill="none"/><ellipse cx="' + (X - 5) + '" cy="' + (124 - i % 3 * 5) + '" rx="6" ry="3.5" fill="' + (c.l ? '#6ab84a' : '#d8dc7a') + '"/><ellipse cx="' + (X + 5) + '" cy="' + (124 - i % 3 * 5) + '" rx="6" ry="3.5" fill="' + (c.l ? '#6ab84a' : '#d8dc7a') + '"/>'; s += '<ellipse cx="' + X + '" cy="146" rx="5.5" ry="3.8" fill="#e8d0a8" stroke="#a8804a"/>'; } return s + T(x + 80, 62, (c.l ? '☀' : '🌑') + ' ' + c.T + '℃' + (day ? ' ・ ' + r + '%' : ''), { s: 12, c: c.l ? '#5a6a7a' : '#dfe6f2' }); };
+        const df = ['w', 'a', 'l', 'T'].filter(z => S.A[z] !== S.B[z]), nm = { w: '水', a: '空気', l: '光', T: '温度' }; fig(svg(196, cup('A', 16) + cup('B', 204))); read(['<span>ちがう 条件 <b style="color:' + (df.length === 1 ? '#2f8a4f' : '#d0382a') + '">' + (df.length ? df.map(z => nm[z]).join('・') : 'なし') + '</b>' + (df.length === 1 ? ' ⭕ 対照実験' : df.length > 1 ? ' ⚠ 変えすぎ' : '') + '</span>'].concat(day ? [sp('A', rate(S.A) + '%'), sp('B', rate(S.B) + '%')] : []));
+        if (day && df.length === 1) { if (df[0] === 'w') mark('germ', 0); if (df[0] === 'a') mark('germ', 1); if (df[0] === 'l') mark('germ', 2); } };
+      document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const k = b.dataset.c[0], z = b.dataset.c[1]; snd('click'); if (z === 'T') S[k].T = { 5: 15, 15: 25, 25: 35, 35: 5 }[S[k].T]; else S[k][z] = S[k][z] ? 0 : 1; day = 0; upd(); });
+      $('slGo').onclick = () => { snd('click'); day = 7; upd(); }; $('slRe').onclick = () => { snd('click'); day = 0; upd(); };
+      const y = v => (v ? 'あり' : 'なし'); bindNB('germ', () => (day ? ['A', 'B'].map(k => ({ c: k, w: y(S[k].w), a: y(S[k].a), T: S[k].T, l: y(S[k].l), r: rate(S[k]) })) : '7日 すすめてから 記録しよう')); upd();
+    });
+
+  // ───── だ液 ─────
+  const SK = { 0: 0, 20: .06, 40: .3, 60: .02, 80: 0 };
+  function starch(kind, T, t) { const k = kind === 'w' ? 0 : kind === 'c' ? SK[40] : kind === 'h' ? 0 : SK[T]; return Math.round(100 * Math.exp(-k * t)); }
+  add({ id: 'saliva', g: '生物', icon: '👅', name: 'だ液の はたらき', sub: 'でんぷんは いつ 消える? 温度の ひみつ', lv: '小6' },
+    ['40℃で でんぷんを ほとんど なくそう (10% 以下)', '水だけの 試験管と くらべよう', '80℃に した だ液を 40℃に もどして みよう (はたらく?)'],
+    { aim: 'だ液が でんぷんを 変える はたらきと、温度の 関係を 調べる', tools: ['でんぷん液', 'だ液を ふくませた 綿ぼう', '試験管', 'ビーカーの お湯・氷水', 'ヨウ素液'],
+      pre: { q: 'だ液が いちばん よく はたらく 温度は?', o: ['0℃', '体温くらい (約 40℃)', '80℃'], a: 1 },
+      cols: [['k', '試験管'], ['T', '温度 ℃'], ['t', '時間 分'], ['s', '残った でんぷん %'], ['c', 'ヨウ素液']], gx: 't', gy: 's', grp: 'g', xl: '時間 (分)', yl: '残った でんぷん (%)', gl: v => v, need: 5, xr: [0, 20], yr: [0, 100], xt: 4,
+      tip: '40℃で 時間を 変えて 記録 → 温度や 試験管を 変えて くらべよう',
+      con: { q: '一度 80℃に した だ液を 40℃に もどしても はたらかなかった。わかる ことは?', o: ['高い 温度で 酵素が こわれ、もとに もどらない', '40℃が 低すぎる', 'でんぷんが なくなって いた'], a: 0, why: 'だ液の 消化酵素 (アミラーゼ) は 体温くらいで よく はたらく。0℃では 休んで いる だけで、40℃に もどすと はたらく。80℃に すると こわれて 二度と はたらかない。水だけの 試験管は「だ液の はたらき」だと 言う ための 対照。' } },
+    () => {
+      let k = 's', last = null; page('saliva', seg('k', [['s', 'だ液'], ['w', '水だけ'], ['c', '0℃ → 40℃'], ['h', '80℃ → 40℃']], 's') + FR + slider('slT', '温度', 0, 80, 20, 40, ' ℃') + slider('slM', '時間', 0, 20, 2, 0, ' 分'),
+        '<p><b>でんぷん</b> → (だ液の アミラーゼ) → 麦芽糖 → (小腸) → ブドウ糖。<b>たんぱく質</b> → (胃の ペプシン・すい液) → アミノ酸。<b>しぼう</b> → (すい液の リパーゼ。たん汁が 助ける) → しぼう酸と モノグリセリド。</p><p><b>ヨウ素液</b>: でんぷんが あると 青むらさき色。なければ 茶色 (うすい 黄色) の まま。</p><p>たん汁は 消化酵素を <b>ふくまない</b> (しぼうを 細かく する だけ)。入試で よく 問われる!</p>');
+      const NM = { s: 'だ液', w: '水だけ', c: '0→40℃の だ液', h: '80→40℃の だ液' };
+      const upd = () => { const fx = k === 'c' || k === 'h'; if (fx) $('slT').value = 40; $('slT').disabled = fx; const T0 = val('slT'), t = val('slM'), s0 = starch(k, T0, t), cl = s0 > 60 ? 'こい 青むらさき' : s0 > 10 ? 'うすい 青むらさき' : '茶色 (反応なし)', p = s0 / 100, rgb = 'rgb(' + [200, 150, 70].map((a, i) => Math.round(a + ([52, 40, 120][i] - a) * Math.min(1, p * 1.5))).join(',') + ')'; last = { k: NM[k], T: T0, t: t, s: s0, c: cl.split(' ')[0] === '茶色' ? '茶色' : cl, g: NM[k] + ' ' + T0 + '℃' };
+        const tube = (x, f, l) => '<path d="M' + (x - 18) + ',40 L' + (x - 18) + ',140 Q' + x + ',172 ' + (x + 18) + ',140 L' + (x + 18) + ',40" fill="rgba(230,240,248,.6)" stroke="#7a8a9a" stroke-width="2"/><path d="M' + (x - 17) + ',76 L' + (x - 17) + ',139 Q' + x + ',170 ' + (x + 17) + ',139 L' + (x + 17) + ',76 Z" fill="' + f + '"/>' + T(x, 188, l, { s: 10 }); let s = tube(70, 'rgba(240,240,235,.95)', 'でんぷん + ' + (k === 'w' ? '水' : 'だ液')) + T(125, 108, '→', { s: 20 }) + tube(180, rgb, 'ヨウ素液を 入れると'); for (let i = 0; i < Math.round(p * 14); i++) s += '<circle cx="' + (58 + i * 11 % 26) + '" cy="' + (86 + i * 17 % 56) + '" r="3" fill="#b8b090"/>'; s += B(236, 60, 124, 16, '#e8edf2') + B(236, 60, 124 * p, 16, '#5a48a0') + T(298, 50, '残った でんぷん ' + s0 + '%', { s: 12 }) + T(298, 104, cl, { s: 13, c: '#5a48a0' }) + T(298, 130, (fx ? '前: ' + (k === 'c' ? '0℃' : '80℃') + ' → 今 40℃' : T0 + '℃') + ' ・ ' + t + '分', { s: 12, c: '#5a6a7a' });
+        fig(svg(198, s)); read([sp('試験管', NM[k]), sp('温度', T0 + ' ℃'), sp('でんぷん', s0 + ' %')]); if (k === 's' && T0 === 40 && s0 <= 10) mark('saliva', 0); if (k === 'w' && t >= 10) mark('saliva', 1); if (k === 'h' && t >= 10) mark('saliva', 2); };
+      on(['slT', 'slM'], upd); bindSeg('k', v => { k = v; upd(); }); bindNB('saliva', () => (last.t ? last : '時間を すすめてから 記録しよう')); upd();
+    });
+
+  // ───── 地震 ─────
+  add({ id: 'quake', g: '地学', icon: '🌋', name: '地震の ゆれ', sub: 'P波と S波の 差で 震源までの きょりが わかる', lv: '小6' },
+    ['初期微動が 10秒 続く 地点を 見つけよう', '震源から 180km の 地点で ゆれを 記録しよう', '3つの 地点で 記録して、きょりとの 関係を 見つけよう'],
+    { aim: '震源からの きょりと、初期微動が 続く 時間の 関係を 調べる', tools: ['地震計 (ふりこの おもりは 動かない)', '記録用紙', '時計', '地図'],
+      pre: { q: '震源から 遠く なるほど、はじめの 小さな ゆれ (初期微動) が 続く 時間は?', o: ['長く なる', '短く なる', '変わらない'], a: 0 },
+      cols: [['d', 'きょり km'], ['p', 'P波 着 秒後'], ['s', 'S波 着 秒後'], ['z', '初期微動 秒']], gx: 'd', gy: 'z', xl: '震源からの きょり (km)', yl: '初期微動の 時間 (秒)', need: 4, xr: [0, 240], yr: [0, 40], xt: 4, yt: 4,
+      tip: 'きょりを 変えて 4つ 以上 記録しよう',
+      con: { q: 'グラフから わかる ことは?', o: ['初期微動の 時間は きょりに 比例する', '初期微動の 時間は いつも 同じ', '遠いほど ゆれが 大きい'], a: 0, why: 'P波 (速い) と S波 (おそい) の 着く 時間の 差が 初期微動の 時間。きょりが 2倍なら 差も 2倍 → 比例。だから 差を はかれば 震源までの きょりが わかる。緊急地震速報は、先に 着く P波を とらえて S波が 来る 前に 知らせる しくみ。' } },
+    () => {
+      const seen = new Set(); let last = null; page('quake', FR + slider('slD', '震源からの きょり', 30, 240, 30, 120, ' km'),
+        '<p><b>P波</b> (この 実験では 毎秒 6km): 小さな ゆれ = 初期微動。<b>S波</b> (毎秒 3km): 大きな ゆれ = 主要動。</p><p><b>震度</b>: その 場所の ゆれの 強さ (0〜7 の 10階級)。<b>マグニチュード</b>: 地震 そのものの 大きさ。1 ふえると エネルギーは 約 32倍、2 ふえると 1000倍。</p><p>計算: 速さ = 2地点の きょりの 差 ÷ 着いた 時こくの 差。地震が 起きた 時こくは グラフを のばして 求める。</p>');
+      const upd = () => { const d = val('slD'), p = d / 6, sT = d / 3, z = r1(sT - p); last = { d: d, p: p, s: sT, z: z }; const X = t => 24 + t / 90 * 340; let pth = 'M24,150'; for (let t = 0; t <= 90; t += .25) { const am = t < p ? .6 : t < sT ? 6 : 34 * Math.exp(-(t - sT) / 14) * Math.max(.4, 1.1 - d / 400); pth += 'L' + r1(X(t)) + ',' + r1(150 + Math.sin(t * 7.3) * am * (.75 + .25 * Math.sin(t * 2.1))); }
+        let s = B(24, 104, 340, 92, '#fff', '#d8e2ea', 0) + '<path d="' + pth + '" fill="none" stroke="#3a3a4a" stroke-width="1.2"/>' + L(X(p), 100, X(p), 196, '#2e6fb8', 1.8, '4 3') + L(X(sT), 100, X(sT), 196, '#d0382a', 1.8, '4 3') + T(X(p), 96, 'P ' + p + '秒', { s: 11, c: '#2e6fb8', a: p < 8 ? 'start' : 'middle' }) + T(X(sT) + 2, d < 60 ? 84 : 96, 'S ' + sT + '秒', { s: 11, c: '#d0382a', a: 'start' }) + B(X(p), 200, X(sT) - X(p), 7, '#e8b040') + T((X(p) + X(sT)) / 2 + (d < 90 ? 20 : 0), 220, '初期微動 ' + z + '秒', { s: 11, c: '#8a5a10' }); for (let t = 0; t <= 90; t += 15) s += T(X(t), 190, t, { s: 8, w: 400, c: '#7a8a9a' });
+        const hx = 40, ox = hx + d / 240 * 290; s += L(24, 62, 364, 62, '#8a6a4a', 3) + T(hx, 56, '💥', { s: 20 }) + T(hx, 78, '震源', { s: 10 }) + T(ox, 56, '🏠', { s: 20 }) + L(hx + 12, 26, ox, 26, '#5a6a7a', 1.4) + T((hx + ox) / 2 + 6, 20, d + ' km', { s: 13 });
+        fig(svg(228, s)); read([sp('P波', p + ' 秒後'), sp('S波', sT + ' 秒後'), sp('初期微動', z + ' 秒')]); if (z === 10) mark('quake', 0); if (d === 180) mark('quake', 1); };
+      on(['slD'], upd); bindNB('quake', () => { seen.add(last.d); if (seen.size >= 3) mark('quake', 2); return last; }); upd();
+    });
+  A._fn = { waterT: waterT, starch: starch, SO: SO };
 })();
 
 ;
