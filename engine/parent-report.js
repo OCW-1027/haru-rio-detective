@@ -103,11 +103,16 @@ const ParentReport = (function () {
   }
 
   // ---- 毎日の ミッション (コラドンと なかまたち) ----
+  // コラドンと なかまたちの むずかしさ (engine/coin.js の lvl) と、難関中の 問題の はんい
+  function lvBlock() {
+    const v = Coin.lvl(), T = { 1: '算数・理科など どの 問題でも 10問ずつ。進化の 試験は なし。', 2: '難関中の 問題 10〜12問 + 復習 15問 + 大問の 小問 6問 (英語の 日は 20問)。進化には 試験 (60〜75%) の 合格が 必要。', 3: '難関中の 問題 20〜22問 + 復習 20問 + 大問の 小問 12問 (英語の 日は 30問)。試験の 合格は 70〜80%。' }, c = ((State.v2.juken || {}).c) || {}, g = (c.nm || {}).gmax || 5, E = (Coin.D().exl || []).slice(-3).reverse();
+    return '<section class="pr-card"><h3>🏔️ 育成ゲームの むずかしさ</h3><div class="pr-lv">' + [1, 2, 3].map(k => '<button data-lvl="' + k + '" class="' + (v === k ? 'on' : '') + '">' + Coin.LV[k][0] + '</button>').join('') + '</div><p>' + T[v] + '</p><p>出る はんい (難関中 算数・理科・国語・社会)</p><div class="pr-lv">' + [4, 5, 6].map(k => '<button data-gmx="' + k + '" class="' + (g === k ? 'on' : '') + '">' + (k === 4 ? '4年' : k + '年まで') + '</button>').join('') + '</div><p class="pr-foot">今日の ミッションを まだ 始めて いなければ すぐに、始めて いれば 明日から 変わります。理科と 社会は 5年の 内容から 出ます。</p>' + (E.length ? '<p>さいきんの 試験: ' + E.map(e => (e[4] ? '🌸 合格 ' : '再挑戦 ') + e[2] + '/' + e[3]).join('、') + '</p>' : '') + '</section>';
+  }
   function petBlock() {
     const d = Coin.D(), ds = []; for (let i = span - 1; i >= 0; i--) { const k = Study.today(new Date(Date.now() - i * 864e5)); ds.push([k, d.days[k]]); }
     const done = ds.reduce((a, x) => a + (x[1] ? x[1].m.filter(m => m[3]).length : 0), 0), earn = ds.reduce((a, x) => a + (x[1] ? x[1].e : 0), 0), full = ds.filter(x => x[1] && x[1].b).length;
     if (!earn) return '';
-    return '<section class="pr-card"><h3>🎯 毎日の ミッション (コラドンと なかまたち)</h3><div class="pr-kv"><span>クリア <b>' + done + '</b> / ' + span * 3 + '</span><span>3つ 全部 クリアした 日 <b>' + full + '</b>日</span><span>かせいだ コイン <b>' + earn + '</b></span><span>つづけて <b>' + Coin.streak() + '</b>日</span></div>' + (span === 7 ? '<table class="pr-tbl"><tbody>' + ds.map(x => '<tr><th>' + (+x[0].slice(5, 7)) + '/' + (+x[0].slice(8)) + '</th><td>' + (x[1] ? x[1].m.map(m => (m[3] ? '✅' : '▫️') + ' ' + esc(Coin.title(m)) + (m[3] ? '' : ' (' + m[2] + ')')).join('　') : '—') + '</td></tr>').join('') + '</tbody></table>' : '') + '</section>';
+    return '<section class="pr-card"><h3>🎯 毎日の ミッション (コラドンと なかまたち)</h3><div class="pr-kv"><span>クリア <b>' + done + '</b> / ' + ds.reduce((a, x) => a + (x[1] ? x[1].m.length : 0), 0) + '</span><span>全部 クリアした 日 <b>' + full + '</b>日</span><span>かせいだ コイン <b>' + earn + '</b></span><span>つづけて <b>' + Coin.streak() + '</b>日</span></div>' + (span === 7 ? '<table class="pr-tbl"><tbody>' + ds.map(x => '<tr><th>' + (+x[0].slice(5, 7)) + '/' + (+x[0].slice(8)) + '</th><td>' + (x[1] ? x[1].m.map(m => (m[3] ? '✅' : '▫️') + ' ' + esc(Coin.title(m)) + (m[3] ? '' : ' (' + m[2] + ')')).join('　') : '—') + '</td></tr>').join('') + '</tbody></table>' : '') + '</section>';
   }
 
   function render() {
@@ -120,6 +125,7 @@ const ParentReport = (function () {
     const areas = Object.keys(S.sum).sort((a, b) => S.sum[b][2] - S.sum[a][2] || S.sum[b][0] - S.sum[a][0]);
     h += '<section class="pr-card"><h3>📚 分野別</h3>' + (areas.length ? '<table class="pr-tbl pr-areas"><thead><tr><th>分野</th><th>時間</th><th>問題</th><th>正答率</th></tr></thead><tbody>' + areas.map(a => { const v = S.sum[a], p = pct(v[1], v[0]); return '<tr><th>' + esc(Study.NAME[a] || a) + '</th><td>' + fmtMin(v[2]) + '</td><td>' + v[0] + '</td><td class="' + tone(p) + '">' + (p == null ? '—' : p + '%') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="pr-empty">この 期間の 記録は まだ ありません。</p>') + '</section>';
     try { h += petBlock(); } catch (e) {}
+    try { h += lvBlock(); } catch (e) {}
     h += '<section class="pr-card"><h3>💡 おすすめ</h3><ul class="pr-tips">' + tips(S7.sum, S7.days).map(t => '<li>' + esc(t) + '</li>').join('') + '</ul></section>';
     h += '<section class="pr-card"><h3>🇬🇧 英検道場 (これまでの 合計)</h3>' + eikenBlock() + '</section>';
     try { const wb = typeof WxLab !== 'undefined' && WxLab.report(); if (wb) h += '<section class="pr-card"><h3>🗺️ 天気図 実技道場</h3>' + wb + '</section>'; } catch (e) {}
@@ -132,6 +138,9 @@ const ParentReport = (function () {
     h += '<p class="pr-foot">※ この 端末に 保存された 記録です。学習時間は 画面を 操作している 1分ごとに 数えています (2026年11月 以降の 記録)。</p>';
     $('prArea').innerHTML = h;
     $('prArea').querySelectorAll('[data-span]').forEach(b => b.onclick = () => { sfx('click'); span = +b.dataset.span; render(); });
+    const keep = f => { const p = $('pageParent'), y = p ? p.scrollTop : 0; sfx('click'); f(); try { saveState(); } catch (e) {} render(); if (p) p.scrollTop = y; };
+    $('prArea').querySelectorAll('[data-lvl]').forEach(b => b.onclick = () => keep(() => { Coin.D().lvl = +b.dataset.lvl; Coin.day(); }));
+    $('prArea').querySelectorAll('[data-gmx]').forEach(b => b.onclick = () => keep(() => { const j = State.v2.juken || (State.v2.juken = {}); j.c = j.c || {}; ['nm', 'ns', 'nj', 'no'].forEach(k => { const o = j.c[k] || (j.c[k] = {}); o.gmax = k === 'ns' || k === 'no' ? Math.max(5, +b.dataset.gmx) : +b.dataset.gmx; }); }));
   }
   function open() { Pack.need(['eiken', 'kanken', 'learn', 'lab'], () => { showPage('pageParent'); render(); const p = $('pageParent'); if (p) p.scrollTop = 0; }); }
   return { open: open, _render: render };

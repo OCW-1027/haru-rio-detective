@@ -7710,4 +7710,6 @@ details.sl-law[open] > summary { margin-bottom: 4px; }
 .pt-foods .on { border-color: #e8862a; background: #fff3d8; } .pt-pan { position: relative; font-size: 86px; line-height: 1.2; } .pt-pan span { position: absolute; left: 0; right: 0; top: 30%; font-size: 30px; letter-spacing: -4px; animation: ptChef .5s ease-in-out infinite alternate; } @keyframes ptChef { to { transform: translateY(-14px) rotate(6deg); } }
 .pt-star { font-size: 24px; letter-spacing: 3px; } .pt-goods .lock .pt-ps { filter: brightness(0) opacity(.18); } .pt-fruit.st { background: linear-gradient(90deg, #e8f4ff, #fff3e0); border-color: #5a9ed0; }
 #pagePet .pt-gain, .pt-ck b, .pt-cks span, .pt-nu span { word-break: keep-all; }
+.pt-fruit.ex { background: linear-gradient(90deg, #f6e4ef, #fff0d8); border-color: #7a2a5a; color: #5a1a40; }
+.pr-lv { display: flex; gap: 8px; margin: 8px 0 12px; } .pr-lv button { flex: 1; border: 2px solid #d8cdbd; background: #fff; border-radius: 12px; padding: 10px 4px; font-family: 'RocknRoll One', sans-serif; font-size: 14px; color: #7a6a5a; cursor: pointer; } .pr-lv button.on { background: #7a2a5a; border-color: #7a2a5a; color: #fff; }
 

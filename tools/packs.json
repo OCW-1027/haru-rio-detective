@@ -353,7 +353,12 @@
    "data/daimon.js",
    "data/kokugo-data.js",
    "data/shakai-data.js",
-   "engine/juken-plus.js"
+   "data/nankan-math.js",
+   "data/nankan-sci.js",
+   "data/nankan-word.js",
+   "data/nankan-dm.js",
+   "engine/juken-plus.js",
+   "engine/gate.js"
   ],
   "world": [
    "data/world-map.js",

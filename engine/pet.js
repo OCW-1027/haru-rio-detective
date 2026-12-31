@@ -16,7 +16,9 @@ const Pet = (function () {
   const spOf = p => (p.kd !== 'mix' && SP[p.kd]) || p.sp || SP.kd;
   // 成長の だんかい: 実の 数 → 0〜4 (23 は わかもの の とちゅうの 目印)
   const stage = n => (n >= 38 ? 4 : n >= 11 ? 3 : n >= 4 ? 2 : n >= 1 ? 1 : 0);
-  const nextAt = n => (n < 1 ? 1 : n < 4 ? 4 : n < 11 ? 11 : 38), prevAt = n => (n < 1 ? 0 : n < 4 ? 1 : n < 11 ? 4 : 11);
+  const NEED = [1, 4, 11, 38];
+  // 進化の 試験 (engine/gate.js): むずかしさ 2 から。p.gt = 合格した 試験 (2 こども・3 わかもの・4 おとな・5 旅立ち)
+  const ripe = p => p.st > 0 && (p.st < 4 ? p.n >= NEED[p.st] : p.n - (p.adult || 38) >= NEXT_EGG), passed = p => C.lvl() === 1 || (p.gt || 0) > p.st, exam = () => Pack.need('juken', () => Juken.open('gate'));
   function newPet(kd, sp, gen, pa) {
     const L = shuffle(PET.food.map(f => f[0]));
     return { id: Date.now(), kd: kd, sp: sp || null, nm: kd === 'mix' ? 'たまごちゃん' : 'ちび' + SP[kd].name, st: 0, f: { math: 0, sci: 0, jp: 0, soc: 0, eng: 0 }, fz: 0, n: 0, form: '', hun: 70, cln: 90, joy: 70, t: Date.now(), lv: 0, eq: {}, poo: 0, sl: 0, like: L.slice(0, 4), dis: L.slice(4, 5), kn: {}, born: Study.today(), gen: gen || 1, pa: pa || null };
@@ -83,7 +85,7 @@ const Pet = (function () {
   function home() {
     const d = D(); C.day(); if (!d.cur) return intro();
     const h = pass(), p = Grow.fix(Care.fix(cur())); if (p.n >= 1 && p.st === 0) p.st = 1; if (!d.trip && !d.care) { Care.tick(h); Grow.fix(p); } save();
-    const tr = d.trip, out = tr || d.care, fr = C.fruits(), can = p.st === 4 && p.n - (p.adult || 38) >= NEXT_EGG, m = C.day(), sea = Care.seaNow(), now = new Date(), dot = Care.dots();
+    const tr = d.trip, out = tr || d.care, fr = C.fruits(), rp = ripe(p), can = p.st === 4 && rp && passed(p), m = C.day(), sea = Care.seaNow(), now = new Date(), dot = Care.dots();
     const btns = L => '<div class="pt-acts">' + L.map(k => '<button data-act="' + k + '"><span>' + (k === 'sleep' && p.sl ? '☀️' : ACT[k][0]) + '</span>' + (k === 'sleep' && p.sl ? 'おこす' : ACT[k][1]) + (dot[k] && !out ? '<i class="pt-dot no-furi">' + dot[k] + '</i>' : '') + '</button>').join('') + '</div>';
     let H = '<div class="pt-top"><b>' + (Grow.title(p) ? '<small class="pt-ttl">' + Grow.title(p) + '</small>' : '') + esc(p.nm) + '<button class="pt-nm" id="ptNm" aria-label="名前を 変える">✏️</button></b><span class="pt-coin no-furi">🪙 ' + d.coin + '</span></div>';
     H += '<div class="pt-room" id="ptRoom">' + roomBg(d.room, p.sl) + (sea ? '<div class="pt-sea">' + sea[4] + '</div>' : '') + furnHtml();
@@ -91,17 +93,20 @@ const Pet = (function () {
     else if (d.care) H += '<div class="pt-away"><span>🏫</span><b>' + esc(p.nm) + 'は ほいくえんに いるよ</b><small>ヒナ先生と いっしょに あそんで いる。</small><button class="pt-btn" id="ptPick">むかえに 行く</button></div>';
     else { H += '<div class="pt-say" id="ptSay"></div><div class="pt-pet st' + p.st + '" id="ptPet" role="button" aria-label="なでる">' + art(p) + '</div>'; H += Grow.poos(); if (p.st) H += '<button class="pt-cam" id="ptCam" aria-label="写真を とる">📷</button>'; H += '<span class="pt-clk no-furi">' + now.getHours() + ':' + String(now.getMinutes()).padStart(2, '0') + '</span>'; }
     H += '</div>' + (out ? '' : Care.callHtml());
-    const nx = nextAt(p.n), pv = prevAt(p.n);
-    H += '<div class="pt-info"><div class="pt-stage"><span>' + STN[p.st] + (p.st === 4 ? ' · ' + FORM[p.form].n : '') + (p.gen > 1 ? ' · ' + p.gen + '代目' : '') + '</span><span>' + (p.st ? Care.age(p) + 'さい · ' : '') + 'なかよし Lv.' + (1 + Math.floor(p.lv / 25)) + '</span></div>' + (p.st < 4 ? '<div class="pt-grow"><i style="width:' + Math.round((p.n - pv) / (nx - pv) * 100) + '%"></i><em>つぎの 成長まで 実 あと ' + (nx - p.n) + 'こ</em></div>' : '<div class="pt-grow"><i style="width:' + Math.min(100, Math.round((p.n - (p.adult || 38)) / NEXT_EGG * 100)) + '%"></i><em>' + (can ? '旅立ちの じゅんびが できた!' : '旅立ちまで 実 あと ' + (NEXT_EGG - p.n + (p.adult || 38)) + 'こ') + '</em></div>') + (p.st ? '<div class="pt-bars" id="ptBars"></div>' + (out ? '' : Grow.ckHtml()) : '') + '</div>';
+    const nx = NEED[p.st] || 38, pv = p.st ? NEED[p.st - 1] : 0;
+    H += '<div class="pt-info"><div class="pt-stage"><span>' + STN[p.st] + (p.st === 4 ? ' · ' + FORM[p.form].n : '') + (p.gen > 1 ? ' · ' + p.gen + '代目' : '') + '</span><span>' + (p.st ? Care.age(p) + 'さい · ' : '') + 'なかよし Lv.' + (1 + Math.floor(p.lv / 25)) + '</span></div>' + (p.st < 4 ? '<div class="pt-grow"><i style="width:' + Math.min(100, Math.round((p.n - pv) / (nx - pv) * 100)) + '%"></i><em>' + (rp ? (passed(p) ? '進化 できる!' : '実は いっぱい! 進化の 試験に いどもう') : 'つぎの 成長まで 実 あと ' + (nx - p.n) + 'こ') + '</em></div>' : '<div class="pt-grow"><i style="width:' + Math.min(100, Math.round((p.n - (p.adult || 38)) / NEXT_EGG * 100)) + '%"></i><em>' + (can ? '旅立ちの じゅんびが できた!' : rp ? '旅立ちの 試験に いどもう' : '旅立ちまで 実 あと ' + (NEXT_EGG - p.n + (p.adult || 38)) + 'こ') + '</em></div>') + (p.st ? '<div class="pt-bars" id="ptBars"></div>' + (out ? '' : Grow.ckHtml()) : '') + '</div>';
     if (fr && !out) H += '<button class="pt-fruit" data-pg="fruit"><span>' + Object.keys(FR).filter(k => d.fr[k]).map(k => FR[k][0]).join('') + '</span><b>ちしきの 実を あげる <small>(' + fr + 'こ)</small></b><i>›</i></button>';
+    if (rp && !passed(p) && !out) H += '<button class="pt-fruit ex" id="ptEx"><span>📜</span><b>' + (p.st === 4 ? '旅立ち' : '進化') + 'の 試験 <small>🎫 受験票 ' + (d.tk || 0) + 'まい</small></b><i>›</i></button>';
+    if (rp && p.st < 4 && passed(p) && !out) H += '<button class="pt-fruit go" id="ptGr"><span>✨</span><b>進化 する!</b><i>›</i></button>';
     if (can && !out) H += '<button class="pt-fruit go" data-pg="part"><span>🎒</span><b>' + esc(p.nm) + 'の 旅立ち</b><i>›</i></button>';
     if (!out && Grow.hasStory()) H += '<button class="pt-fruit st" data-act="story"><span>📖</span><b>' + esc(p.nm) + 'の おはなし <small>どう する?</small></b><i>›</i></button>';
     if (!out) H += p.st ? '<div class="pt-h">お世話</div>' + btns(['food', 'brush', 'toilet', 'bath', 'play', 'sleep', 'med', 'stat']) + '<div class="pt-h">そだてる</div>' + btns(['train', 'cook', 'skill', 'dream']) : btns(['warm', 'talk']).replace('pt-acts', 'pt-acts two');
-    H += '<div class="pt-card"><div class="pt-h">🎯 今日の ミッション <small>' + (C.streak() ? '🔥 ' + C.streak() + '日 つづけて' : '実は ここでしか もらえない') + '</small></div><div class="cm">' + C.missionHtml() + '</div>' + (m.b ? '<p class="pt-note">🎉 全部 クリア! また あした。<br>コインは このあとも もらえるよ。</p>' : '<p class="pt-note">3つ 全部で ボーナス コイン +40</p>' + (!m.lt && C.lightLeft() > 0 ? '<button class="pt-lk" id="ptLt">いそがしい日は 3問ずつに (今週 あと ' + C.lightLeft() + '回)</button>' : '')) + '</div>';
+    H += '<div class="pt-card"><div class="pt-h">🎯 今日の ミッション <small>' + (C.streak() ? '🔥 ' + C.streak() + '日 つづけて' : '実は ここでしか もらえない') + '</small></div><div class="cm">' + C.missionHtml() + '</div>' + (m.b ? '<p class="pt-note">🎉 全部 クリア! また あした。<br>コインは このあとも もらえるよ。</p>' : '<p class="pt-note">' + m.m.length + 'つ 全部で ボーナス コイン +40</p>' + (!m.lt && C.lightLeft() > 0 ? '<button class="pt-lk" id="ptLt">いそがしい日は 3問ずつに (今週 あと ' + C.lightLeft() + '回)</button>' : '')) + '</div>';
     H += '<div class="pt-h">くらし</div>' + btns(out || !p.st ? ['gard', 'mail', 'shop', 'album'] : ['trip', 'pals', 'gard', 'mail', 'wear', 'furn', 'shop', 'album']);
     H += '<button class="pt-lk ctr" data-pg="help">❓ コインと 実の もらい方</button>';
     view(H, r => {
       C.bindMissions(r); if (p.st) bars(); Care.bindCall();
+      const ex = $('ptEx'), gr = $('ptGr'); if (ex) ex.onclick = () => { snd('click'); exam(); }; if (gr) gr.onclick = () => { snd('click'); growUp(); };
       $('ptNm').onclick = rename; const L = $('ptLt'); if (L) L.onclick = () => { snd('click'); C.light(); home(); };
       Grow.bindPoo(r);
       if (tr) { const a = $('ptHome'), b = $('ptCall2'); if (a) a.onclick = arrive; if (b) b.onclick = () => { snd('click'); D().trip = null; p.t = Date.now(); save(); home(); }; }
@@ -163,12 +168,15 @@ const Pet = (function () {
   }
   function eat(k, from) {
     const d = D(), p = cur(); if (!d.fr[from]) return; d.fr[from]--; p.f[k]++; if (from === 'free') p.fz++; p.n++; p.joy = clamp(p.joy + 15); p.hun = clamp(p.hun + 8); p.lv += 3;
-    const st = stage(p.n), old = p.st; let f2 = '';
+    p.t = Date.now(); if (p.st < 4 && p.n >= NEED[p.st] && (!p.st || passed(p))) return growUp();
+    save(); snd('chime'); home(); setTimeout(() => { pop(FR[k][0], 6); anim('jump'); say(p.st < 4 && ripe(p) ? '実が いっぱい たまった! 「進化の 試験」に 合格したら 大きく なれるよ!' : pick(PET.talk.fruit), 'eat', 4200); }, 80);
+  }
+  // つぎの すがたへ
+  function growUp() {
+    const d = D(), p = cur(), old = p.st, st = old + 1; let f2 = ''; if (old >= 4) return home();
     if (st > old) { p.st = st; if (st === 4) { f2 = p.form = formOf(p); p.eq = {}; /* 職業の 姿が 見える ように 服は たんすに もどす */ p.adult = p.n; if (!d.forms[f2]) d.forms[f2] = { d: Study.today(), nm: p.nm, kd: p.kd, sp: p.sp }; } }
     if (st > old) { Grow.grown(p); p.w = [5, 8, 16, 26, 36][st]; if (st === 2) p.per = Care.perOf(p); Care.diary(st === 1 ? 'たまごから 生まれた!' : p.nm + 'が ' + STN[st] + 'に なった!' + (st === 4 ? ' (' + FORM[p.form].n + ')' : '')); }
-    p.t = Date.now(); save();
-    if (st > old) return evolve(old, st);
-    snd('chime'); home(); setTimeout(() => { pop(FR[k][0], 6); anim('jump'); say(pick(PET.talk.fruit), 'eat', 3000); }, 80);
+    p.t = Date.now(); save(); evolve(old, st);
   }
   function evolve(a, b) {
     const p = cur(), was = PetArt.draw({ sp: spOf(p), st: a, crack: a === 0 ? 2 : 0, eq: a >= 2 ? p.eq : {}, mood: 'wow' }, 230), now = art(p, { mood: 'happy' }, 230);
@@ -257,7 +265,7 @@ const Pet = (function () {
   // ───── 旅立ちと 次の 世代 ─────
   const palSp = a => Object.assign(PetArt.tone(a[1]), { mark: a[2], dir: a[3], pat: a[4] });
   function partner() {
-    const p = cur(); if (!(p && p.st === 4 && p.n - (p.adult || 38) >= NEXT_EGG)) return home();
+    const p = cur(); if (!(p && p.st === 4 && ripe(p) && passed(p))) return home();
     const L = shuffle(PET.pals).slice(0, 3);
     view(top('🎒 旅立ち') + '<div class="pt-mini">' + art(p, { mood: 'open' }, 150) + '</div><div class="pt-card pt-intro"><p><b>' + esc(p.nm) + '</b>は りっぱに 育った。精霊の 森で 新しい くらしを 始めるよ。</p><p>いっしょに 行く なかまを えらぶと、2人に にた <b>たまご</b>が やって くる。</p></div><div class="pt-eggs">' + L.map((a, i) => '<button data-pl="' + i + '">' + PetArt.draw({ sp: palSp(a), st: 4, form: a[5], mood: 'open' }, 150) + '<b>' + a[0] + '</b><small>' + a[6] + '</small></button>').join('') + '</div><button class="pt-btn sub" id="ptSolo">1人で 旅に 出る</button><p class="pt-note">1人で 旅立つと、つぎは コラドン・コラリン・シロの たまごから えらべます。</p><p class="pt-note">旅立っても アルバムの「なかま」から いつでも 会えます。</p>', r => {
       const leave = () => { const d = D(); Care.diary(p.nm + 'が 旅立った。'); d.old.push({ id: p.id, nm: p.nm, kd: p.kd, sp: p.sp, form: p.form, eq: p.eq, f: p.f, gen: p.gen, lv: p.lv, dr: p.drk ? p.dr : '', born: p.born, left: Study.today() }); };
@@ -280,7 +288,7 @@ const Pet = (function () {
     view(h, r => { Care.bindAlbum(r); r.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { snd('click'); album(b.dataset.t); }); r.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { const o = d.old[+b.dataset.o]; snd('chime'); over('<div class="pt-mini">' + PetArt.draw({ sp: (o.kd !== 'mix' && SP[o.kd]) || o.sp || SP.kd, st: 4, form: o.form, eq: o.eq || {}, mood: 'happy' }, 180) + '</div><h3>' + esc(o.nm) + '</h3><p>「' + pick(['会いに 来て くれたの? うれしい!', '森の くらし、とっても 楽しいよ。', '毎日 いっしょに 勉強したね。ずっと 覚えてるよ。', 'きみの おかげで ' + FORM[o.form].n + 'に なれたよ!']) + '」</p><p class="pt-note">' + o.born + ' 生まれ</p><button class="pt-btn" data-x>またね!</button>'); }); });
   }
   function help() {
-    view(top('❓ コインと 実') + '<div class="pt-card"><div class="pt-h">🪙 コイン — ごはん・服・家具・旅</div><table class="jk-tbl"><tr><td>算数・理科 1問 正解</td><td>+2</td></tr><tr><td>ほかの 教科 1問 正解</td><td>+1</td></tr><tr><td>前に まちがえた 問題を 直せた (4教科 道場)</td><td>さらに +2</td></tr><tr><td>まちがいノートに 理由を 書く</td><td>+1</td></tr><tr><td>英語ニュースを 読む (1日 1回)</td><td>+10</td></tr><tr><td>Season 3 の 事件を 解決</td><td>+50</td></tr><tr><td>英検 模擬試験を 1回</td><td>+30</td></tr><tr><td>ミッション 1つ / 3つ 全部</td><td>+20 / +40</td></tr><tr><td>今日の お世話 6つ 全部</td><td>+20</td></tr><tr><td>新しい レシピを 見つける</td><td>+15</td></tr></table><p class="pt-note">同じ 教科で 1日 50問を こえると、そこからは 半分に なるよ。いろんな 教科を まぜよう。</p></div><div class="pt-card"><div class="pt-h">🌈 ちしきの 実 — 成長</div><p class="pt-note">毎日の ミッションを やりとげた ときだけ もらえる (1日 3つまで)。コインでは 買えないよ。</p><table class="jk-tbl"><tr><td>赤ちゃん</td><td>1こ</td></tr><tr><td>こども</td><td>4こ</td></tr><tr><td>わかもの</td><td>11こ</td></tr><tr><td>おとな</td><td>38こ</td></tr></table></div><div class="pt-card"><p class="pt-note">来られない 日が あっても だいじょうぶ。精霊は ねむって 待って います。いなく なったり しません。</p><p class="pt-note">かぜや 虫歯に なっても、薬 (無料) を あげれば かならず なおります。いそがしい ときは「ようす」から ほいくえんに あずけられます。</p></div>');
+    view(top('❓ コインと 実') + '<div class="pt-card"><div class="pt-h">🪙 コイン — ごはん・服・家具・旅</div><table class="jk-tbl"><tr><td>算数・理科 1問 正解</td><td>+2</td></tr><tr><td>ほかの 教科 1問 正解</td><td>+1</td></tr><tr><td>難関中 チャレンジ 1問 正解</td><td>さらに +2</td></tr><tr><td>前に まちがえた 問題を 直せた (4教科 道場)</td><td>さらに +2</td></tr><tr><td>まちがいノートに 理由を 書く</td><td>+1</td></tr><tr><td>英語ニュースを 読む (1日 1回)</td><td>+10</td></tr><tr><td>Season 3 の 事件を 解決</td><td>+50</td></tr><tr><td>英検 模擬試験を 1回</td><td>+30</td></tr><tr><td>ミッション 1つ / 難関・大問の ミッション / 全部</td><td>+20 / +40 / +40</td></tr><tr><td>今日の お世話 6つ 全部</td><td>+20</td></tr><tr><td>新しい レシピを 見つける</td><td>+15</td></tr></table><p class="pt-note">同じ 教科で 1日 50問を こえると、そこからは 半分に なるよ。いろんな 教科を まぜよう。</p></div><div class="pt-card"><div class="pt-h">🌈 ちしきの 実 — 成長</div><p class="pt-note">毎日の ミッションを やりとげた ときだけ もらえる (1日 3つまで)。コインでは 買えないよ。</p>' + (C.lvl() > 1 ? '<p class="pt-note">📜 つぎの すがたに なるには「進化の 試験」の 合格が 必要。受験票 🎫 は 大問の ミッションで もらえるよ。落ちても 何も へらない。直しを すれば すぐに もう一度!</p>' : '') + '<table class="jk-tbl"><tr><td>赤ちゃん</td><td>1こ</td></tr><tr><td>こども</td><td>4こ</td></tr><tr><td>わかもの</td><td>11こ</td></tr><tr><td>おとな</td><td>38こ</td></tr></table></div><div class="pt-card"><p class="pt-note">来られない 日が あっても だいじょうぶ。精霊は ねむって 待って います。いなく なったり しません。</p><p class="pt-note">かぜや 虫歯に なっても、薬 (無料) を あげれば かならず なおります。いそがしい ときは「ようす」から ほいくえんに あずけられます。</p></div>');
   }
 
   // ───── あそぶ: 3つの ゲーム ─────
@@ -316,5 +324,5 @@ const Pet = (function () {
 
   const PX = { C, D, cur, save, snd, say, view, over, home, top, art, spOf, palSp, roomBg, furnHtml, pop, anim, face, love, clamp, pick, shuffle, rnd, esc, note, endGame, setGame: g => { game = g; }, page, go, foodOf, ask, bars, act, sprite, STN, FORM }, Care = PetCare(PX); PX.care = Care; const Grow = PX.grow = PetGrow(PX);
   function open(v) { showPage('pagePet'); try { go(v || 'home'); } catch (e) { console.warn('Pet', e); home(); } }
-  return { open: open, go: go, stop: stop, _: { D: D, cur: cur, stage: stage, formOf: formOf, event: event, game: () => game, evolve: evolve, newPet: newPet, pass: pass, care: Care, grow: Grow } };
+  return { open: open, go: go, stop: stop, _: { D: D, cur: cur, stage: stage, formOf: formOf, event: event, game: () => game, evolve: evolve, newPet: newPet, growUp: growUp, ripe: ripe, pass: pass, care: Care, grow: Grow } };
 })();

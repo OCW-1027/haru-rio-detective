@@ -110,7 +110,7 @@ const Juken = (function () {
       h += '<button class="jk-subj" style="--c:' + s.col + '" data-go="subj:' + k + '"><span class="jk-si">' + s.icon + '</span><b>' + s.name + '</b><small>' + (s.mine.length ? '🆕 ' + s.mine.map(m => m[2]).join('・') : (s.ext.length + 'の コーナー')) + '</small></button>';
     });
     const due = mixList().length;
-    h += '</div><button class="jk-big" style="--c:#7a4a9a" data-go="mix"><span class="jk-bi">🔁</span><span><b>きょうの 復習 (4教科 まぜて)</b><small>' + (due ? due + '問が 待って いるよ。まちがえた 問題から 出ます' : '解いた 問題が 1日・3日・7日・14日後に もどって きます') + '</small></span></button>' + (EXTRA.why ? '<button class="jk-big" style="--c:#c0504a" data-go="why"><span class="jk-bi">📒</span><span><b>まちがいノート</b><small>' + (D().why.length ? D().why.length + '件 · 計算ミス・読みまちがい・分からない を 分けて 見る' : 'まちがえた ときに 理由を おすと、ここに たまります') + '</small></span></button>' : '') + nSeg();
+    h += '</div><button class="jk-big" style="--c:#7a4a9a" data-go="mix"><span class="jk-bi">🔁</span><span><b>きょうの 復習 (4教科 まぜて)</b><small>' + (due ? due + '問が 待って いるよ。まちがえた 問題から 出ます' : '解いた 問題が 1日・3日・7日・14日後に もどって きます') + '</small></span></button>' + (EXTRA.nk ? '<button class="jk-big" style="--c:#7a2a5a" data-go="nk"><span class="jk-bi">🏔️</span><span><b>難関中 チャレンジ</b><small>4教科の 難問 · コラドンたちの ミッションと 進化の 試験に 出ます</small></span></button>' : '') + (EXTRA.why ? '<button class="jk-big" style="--c:#c0504a" data-go="why"><span class="jk-bi">📒</span><span><b>まちがいノート</b><small>' + (D().why.length ? D().why.length + '件 · 計算ミス・読みまちがい・分からない を 分けて 見る' : 'まちがえた ときに 理由を おすと、ここに たまります') + '</small></span></button>' : '') + nSeg();
     show(h, bindN);
   }
   function subj(k) {
