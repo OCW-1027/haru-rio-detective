@@ -38,7 +38,7 @@ const WorldQuiz = (function () {
     area().querySelectorAll('[data-weak]').forEach(b => b.onclick = () => { sfx('click'); start(b.dataset.weak, items(b.dataset.weak, mode).filter(k => { const r = D[mode][k]; return r && r[2] === 0; })); });
   }
 
-  function start(cont, list) { if (!list.length) return; run = { cont: cont, md: mode, list: shuffle(list), i: 0, ok: 0, wrong: [] }; question(); }
+  function start(cont, list) { if (!list.length) return; run = { cont: cont, md: mode, list: Fresh.order('wq:' + mode, list), i: 0, ok: 0, wrong: [] }; question(); }
 
   function makeQ(code, md) {
     const X = K(code), R = M().R[X[2]], me = R.C.find(c => c[0] === code), pool = R.C.filter(c => c[0] !== code);
@@ -60,6 +60,7 @@ const WorldQuiz = (function () {
 
   function question() {
     const R = run; if (R.i >= R.list.length) return result();
+    Fresh.mark('wq:' + R.md, [R.list[R.i]]);
     if (R.md === 'paint') return paintQ();
     const code = R.list[R.i], X = K(code), md = R.md, q = makeQ(code, md); R.q = q; R.code = code;
     const title = md === 'flag' ? 'この 国旗は どこの 国?' : md === 'map' ? '地図で 赤く ぬった 国・地域は?' : md === 'cap' ? '「' + X[0] + '」の 首都 (政庁所在地) は?' : '首都 (政庁所在地) が「' + X[1] + '」の 国・地域は?';

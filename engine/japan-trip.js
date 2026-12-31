@@ -128,7 +128,7 @@ const JapanTrip = (function () {
       const cur = r[r.length - 1];
       const cand = JP_PREF.map(p => p.id).filter(id => !r.includes(id)).sort((a, b) => dist(cur, a) - dist(cur, b));
       const band = cand.slice(2, 14);   // となりすぎない 範囲から
-      r.push(pick(band.length ? band : cand));
+      r.push(Fresh.pick('jt:route', band.length ? band : cand));
     }
     return r;
   }
@@ -146,7 +146,7 @@ const JapanTrip = (function () {
     const fresh = r.asked === 0 && !r.clues.length && r.topAt !== r.i;
     if (r.asked === 0 && !r.clues.length) {
       // この 地点で 使う 手がかり (次の 県の 5つから 3つ)
-      r.pool = shuffle(P(nxt).c.slice()).slice(0, 3);
+      r.pool = Fresh.take('jt:c' + nxt, P(nxt).c, 3, x => x[1]);
     }
     if (fresh) { r.topAt = r.i; top(); }   // 同じ 地点での 再描画 (証言・ヒント・間違い) では 位置を 動かさない
     let h = header('第' + (r.ci + 1) + '事件 ' + esc(r.c.title), '地点 ' + (r.i + 1) + ' / ' + (r.route.length - 1) + ' ・ ' + '❤'.repeat(r.hearts) + '<span class="off">' + '❤'.repeat(3 - r.hearts) + '</span>', 'cases');
@@ -246,8 +246,9 @@ const JapanTrip = (function () {
     area().querySelectorAll('[data-q]').forEach(b => b.onclick = () => { sound('click'); quizStart(b.dataset.q); });
   }
   function quizStart(mode) {
-    let ids = shuffle(JP_PREF.map(p => p.id));
-    if (mode === 'cap') { const diff = JP_PREF.filter(p => p.cap.replace(/市$/, '') !== p.n.replace(/[都道府県]$/, '')).map(p => p.id); ids = shuffle(shuffle(diff).slice(0, 7).concat(shuffle(ids.filter(i => !diff.includes(i))).slice(0, 3))); }
+    const rid = 'jt:q' + mode; let ids = Fresh.order(rid, JP_PREF.map(p => p.id));
+    if (mode === 'cap') { const diff = JP_PREF.filter(p => p.cap.replace(/市$/, '') !== p.n.replace(/[都道府県]$/, '')).map(p => p.id); ids = shuffle(ids.filter(i => diff.includes(i)).slice(0, 7).concat(ids.filter(i => !diff.includes(i)).slice(0, 3))); }
+    ids = shuffle(ids.slice(0, 10)); Fresh.mark(rid, ids);
     qz = { mode: mode, list: ids.slice(0, 10), i: 0, ok: 0, miss: [] };
     quizQ();
   }

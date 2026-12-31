@@ -28154,6 +28154,78 @@ const Pack = (function () {
 })();
 
 ;
+/* == engine/fresh.js == */
+/* engine/fresh.js — 同じ 問題が 続けて 出ない ように する 共通の しくみ (どの 道場・ゲームからも 使う)
+ * コーナーごとに「最近 出した 問題」を 覚えて、(1) まだ 出して いない 問題 → (2) いちばん 前に 出した 問題 の 順で えらぶ。
+ * 学習の 記録 (State) とは 別の 場所 (localStorage: hrd_fresh_v1) に 置く。消えても 学習の 記録には えいきょう しない。
+ *
+ *   Fresh.take(id, list, n, key)      … n問 えらんで 記録する (順番は シャッフル)
+ *   Fresh.pick(id, list, key)         … 1つ
+ *   Fresh.mix(id, [[list, わりあい]…], n, key)  … 苦手・新しい・復習 を まぜる。直前の セットに 出た ものは 後回し
+ *   Fresh.gen(make, keyOf)            … 数字を 作る 問題: 最近と 同じ 問題に なったら 作り直す
+ *   Fresh.any(array)                  … セリフ など: 直前と 同じ ものを さける (記録は しない)
+ */
+const Fresh = (() => {
+  const KEY = 'hrd_fresh_v1', CAP = 300, NUM = 600;
+  let M = null, tm = 0;
+  function load() {
+    if (M) return M;
+    try { M = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+    if (!M || typeof M !== 'object' || Array.isArray(M)) M = {};
+    return M;
+  }
+  function flush() { if (!tm) return; clearTimeout(tm); tm = 0; try { localStorage.setItem(KEY, JSON.stringify(M)); } catch (e) {} }
+  function later() { if (!tm) tm = setTimeout(flush, 400); }
+  try { window.addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); }); } catch (e) {}
+
+  const same = x => String(x);
+  function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  function ring(id) { const m = load(); return Array.isArray(m[id]) ? m[id] : (m[id] = []); }
+  function hash(s) { let h = 5381; s = String(s); for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); }
+  // 長い 文は 短い 記号に して 覚える
+  const K = (key, x) => { const s = String((key || same)(x)); return s.length > 14 ? '#' + hash(s) : s; };
+  function mark(id, list, key) {
+    const ks = list.map(x => K(key, x)), S = new Set(ks), r = ring(id).filter(k => !S.has(k)).concat([...S]);
+    load()[id] = r.slice(-CAP); later();
+  }
+  function ages(id) { const r = ring(id), A = new Map(); r.forEach((k, i) => A.set(k, r.length - 1 - i)); return A; }   // 0 = いちばん 最近
+  // まだ 出して いない もの (w が あれば 小さい 順に 出やすく) → 前に 出した もの。少し ゆらして いつも 同じ 並びに しない
+  function order(id, list, key, w) {
+    const A = ages(id), j = list.length * 0.3;
+    return list.map(x => { const a = A.get(K(key, x)); return [x, a === undefined ? -1e6 + (w ? w(x) * 1000 : 0) + Math.random() * 500 : -a + Math.random() * j]; }).sort((p, q) => p[1] - q[1]).map(p => p[0]);
+  }
+  function take(id, list, n, key, w) { const L = order(id, list, key, w).slice(0, n); mark(id, L, key); return shuffle(L); }
+  function pick(id, list, key) { const x = order(id, list, key)[0]; if (x !== undefined) mark(id, [x], key); return x; }
+  function mix(id, groups, n, key, gap) {
+    const A = ages(id), g0 = gap == null ? n : gap, used = new Set(), out = [];
+    const near = x => { const a = A.get(K(key, x)); return a !== undefined && a < g0; };
+    const add = x => { const k = K(key, x); if (used.has(k) || out.length >= n) return false; used.add(k); out.push(x); return true; };
+    const G = groups.map(([L, s, w]) => [order(id, L, key, w), Math.round(s * n)]);
+    G.forEach(([L, c]) => { for (const x of L) { if (c <= 0) break; if (!near(x) && add(x)) c--; } });
+    const rest = order(id, [].concat(...G.map(g => g[0])), key);
+    rest.forEach(x => { if (!near(x)) add(x); });
+    rest.forEach(add);
+    mark(id, out, key); return shuffle(out);
+  }
+  function gen(make, keyOf) {
+    // 種類が 少ない 問題は どれも 最近 出て いる ことが ある → その ときは いちばん 前に 出た ものに する
+    const r = ring('num'); let x, k, best = Infinity;
+    for (let t = 0; t < 16 && best >= 0; t++) { const y = make(); if (y == null) { if (x === undefined) x = y; continue; } const h = hash((keyOf || (q => q.q + (q.svg || '') + (q.a == null ? '' : q.a)))(y)), p = r.lastIndexOf(h); if (p < best) { best = p; x = y; k = h; } }
+    if (k === undefined) return x;
+    if (best >= 0) r.splice(best, 1);
+    r.push(k); if (r.length > NUM) r.splice(0, r.length - NUM); later(); return x;
+  }
+  const LAST = new WeakMap();
+  function any(a) {
+    if (!a || typeof a !== 'object' || a.length < 2) return a && a[0];
+    const L = LAST.get(a) || [], keep = Math.min(6, Math.floor(a.length / 2)); let i, t = 0;
+    do i = Math.floor(Math.random() * a.length); while (L.indexOf(i) >= 0 && ++t < 60);
+    L.push(i); while (L.length > keep) L.shift(); LAST.set(a, L); return a[i];
+  }
+  return { take: take, pick: pick, mix: mix, gen: gen, any: any, order: order, mark: mark, shuffle: shuffle, flush: flush, _ring: ring };
+})();
+
+;
 /* == engine/core.js == */
 /* engine/core.js — extracted from index.html (v73 step4b)
  * Original location: lines 363-786 (post-step4a index.html)
@@ -28210,18 +28282,19 @@ function makeMeaningQuestion(item, distractorPool) {
 
 // 챕터 1개 생성 (단어 풀 + 문항 수)
 function buildChapter(id, icon, title, desc, sourceArr, count, type) {
-  const sample = shuffleArr(sourceArr).slice(0, count);
+  const sample = Fresh.order('ch:' + id, sourceArr, x => x.en).slice(0, count);   // 最近 出た 単語は 後回し (記録は 章を 始めた とき: story.js)
   let questions;
   if (type === 'meaning') {
-    questions = sample.map(item => makeMeaningQuestion(item, sourceArr));
+    questions = shuffleArr(sample).map(item => makeMeaningQuestion(item, sourceArr));
   } else if (type === 'spell') {
     // 스펠 문제는 너무 긴 단어 제외 (12자 이내)
     const spellable = sourceArr.filter(x => x.en.length <= 10 && !/[ -]/.test(x.en));
-    const spellSample = shuffleArr(spellable).slice(0, count);
+    const spellSample = Fresh.order('ch:' + id, spellable, x => x.en).slice(0, count);
     questions = spellSample.map(item => ({
       type: 'spell',
       q: item.ja,
       word: item.en.toUpperCase(),
+      en: item.en,
     }));
   }
   return {
@@ -28340,7 +28413,7 @@ function buildAllChapters() {
 // 틀린 단어들로 복습 챕터 만들기
 function buildReviewChapter(wrongList) {
   const count = Math.min(wrongList.length, 15);
-  const sample = shuffleArr(wrongList).slice(0, count);
+  const sample = Fresh.order('ch:review', wrongList, x => x.en).slice(0, count);
   // 오답 보기는 전체 단어 풀에서
   const distractorPool = [...ALL_G2, ...ALL_IDIOMS, ...G_PRE1_WORDS];
   const questions = sample.map(item => makeMeaningQuestion(item, distractorPool));
@@ -29471,6 +29544,7 @@ function startEngChapter(idx) {
   State.engCorrect = 0;
 
   const ch = ENG_CHAPTERS[idx];
+  if (ch && !ch.isEngMystery && ch.questions) Fresh.mark('ch:' + ch.id, ch.questions, q => q.en || q.q);
   if (ch && ch.isEngMystery) {
     // 영어추리 챕터: 스토리 도입 → 퍼즐 → 결말
     State.dialogueQueue = ch.story.intro;
@@ -31470,8 +31544,8 @@ function renderNews() {
 
 function pickNewsQuiz() {
   // 랜덤 헤드라인 선택, 핵심 단어 1개를 빈칸으로
-  const headline = NEWS_HEADLINES[Math.floor(Math.random() * NEWS_HEADLINES.length)];
-  const word = headline.words[Math.floor(Math.random() * headline.words.length)];
+  const headline = Fresh.pick('nh', NEWS_HEADLINES, h => h.en);   // 40本を ひとまわり する まで 同じ 見出しは 出にくい
+  const word = Fresh.pick('nhw', headline.words, w => w.w);
   // 헤드라인 영어 문장에서 해당 단어를 빈칸으로 (대소문자 무시)
   const re = new RegExp('\\b' + word.w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
   const questionHtml = escapeHtml(headline.en).replace(re, '<span class="blank">?</span>');
@@ -31524,7 +31598,7 @@ function startCompoundChapter(ch) {
   else if (mode === 'advanced') pool = COMPOUND_HARD; // 고급 합성어
   else if (mode === 'meaning') pool = COMPOUND_HARD; // 의미 맞추기
   else pool = COMPOUND_WORDS;
-  CompoundState.shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 10);
+  CompoundState.shuffled = Fresh.take('cw:' + (pool === COMPOUND_HARD ? 'h' : 'b'), pool, 10, x => x.a + x.b);
   showPage('pageCompound');
   playBGM('eng');
   renderCompound();
@@ -32067,13 +32141,8 @@ function startFreeQuiz(catId) {
     if (!cat) return;
     pool = cat.data.map(q => ({ ...q, _cat: cat.label }));
   }
-  // 셔플
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  // 한 세션 = 10문제 (또는 카테고리가 작으면 전체)
-  FreeQuizState.shuffled = pool.slice(0, Math.min(10, pool.length));
+  // 한 세션 = 10문제. 최근에 나온 문제는 뒤로 (engine/fresh.js)
+  FreeQuizState.shuffled = Fresh.take('fq', pool, 10, q => q.q + (q.opts || []).join() + (q.exp || ''));
   showPage('pageFreeQuiz');
   playBGM('quiet');
   renderFreeQuiz();
@@ -33142,7 +33211,7 @@ const MiniLearn = (function () {
   let wordLv = 'g2';
   function choiceQ(id) {
     if (id === 'pref') {
-      const row = pick(PREF), rev = Math.random() < 0.35;
+      const row = Fresh.pick('ml:pref', PREF, r => r[0]), rev = Math.random() < 0.35;
       if (rev) {   // 県庁所在地 → 都道府県
         const opts = shuffle([row[0]].concat(shuffle(PREF.filter(r => r !== row && r[2] === row[2]).map(r => r[0])).concat(shuffle(PREF.filter(r => r !== row).map(r => r[0]))).filter((x, i, a) => a.indexOf(x) === i).slice(0, 3)));
         return { prompt: '<div class="ml-word">' + esc(row[1]) + '</div><div class="ml-ask">が 県庁所在地の 都道府県は?</div>', opts: opts, ans: opts.indexOf(row[0]), note: row[1] + ' → ' + row[0] };
@@ -33154,20 +33223,20 @@ const MiniLearn = (function () {
       return { prompt: '<div class="ml-word">' + esc(row[0]) + '</div><div class="ml-ask">の 県庁所在地は? (' + row[2] + '地方)</div>', opts: opts, ans: opts.indexOf(row[1]), note: row[0] + ' → ' + row[1] + (PREF_TRAP[row[0]] && pool.includes(PREF_TRAP[row[0]]) ? ' (' + PREF_TRAP[row[0]] + 'は 県庁所在地ではない)' : '') };
     }
     if (id === 'element') {
-      const e = pick(ELEM), sym = Math.random() < 0.5;
+      const e = Fresh.pick('ml:elem', ELEM, r => r[0]), sym = Math.random() < 0.5;
       const others = shuffle(ELEM.filter(x => x !== e)).slice(0, 3);
       const opts = shuffle([e].concat(others));
       return { prompt: '<div class="ml-word">' + esc(sym ? e[0] : e[1]) + '</div><div class="ml-ask">' + (sym ? 'この 元素記号の 元素は?' : 'の 元素記号は?') + '</div>', opts: opts.map(x => sym ? x[1] : x[0]), ans: opts.indexOf(e), note: e[0] + ' = ' + e[1] };
     }
     if (id === 'word') {
       const list = (typeof Eiken !== 'undefined' && Eiken._wordList) ? Eiken._wordList(wordLv) : [];
-      const w = pick(list), same = list.filter(x => x.pos === w.pos && x.en !== w.en && x.ja !== w.ja);
+      const w = Fresh.pick('ml:w' + wordLv, list, x => x.en), same = list.filter(x => x.pos === w.pos && x.en !== w.en && x.ja !== w.ja);
       const opts = shuffle([w].concat(shuffle(same).slice(0, 3)));
       const ja = Math.random() < 0.3;   // 3割は 日本語 → 英語
       return { prompt: '<div class="ml-word">' + esc(ja ? w.ja : w.en) + '</div><div class="ml-ask">' + (ja ? '英語で 言うと?' : '意味は?') + '</div>', opts: opts.map(o => ja ? o.en : o.ja), ans: opts.indexOf(w), note: w.en + ' = ' + w.ja };
     }
     if (id === 'flag') {
-      const names = FLAGS.names(), n = pick(names);
+      const names = FLAGS.names(), n = Fresh.pick('ml:flag', names);
       const like = FLAGS.like(n).filter(x => FLAGS.has(x));
       const pool = shuffle(like).slice(0, 2);
       while (pool.length < 3) { const x = pick(names); if (x !== n && !pool.includes(x)) pool.push(x); }
@@ -33176,7 +33245,7 @@ const MiniLearn = (function () {
     }
     // capital
     const K = WORLDMAP.K, codes = Object.keys(K).filter(k => K[k][1]);
-    const c = pick(codes), cap = K[c][1];
+    const c = Fresh.pick('ml:cap', codes), cap = K[c][1];
     const sameReg = shuffle(codes.filter(k => k !== c && K[k][2] === K[c][2]).map(k => K[k][1]));
     const pool = []; if (K[c][3]) pool.push(K[c][3]);
     sameReg.forEach(x => { if (pool.length < 3 && x !== cap && !pool.includes(x)) pool.push(x); });
@@ -33237,7 +33306,7 @@ const MiniLearn = (function () {
     const st = $('mlStage');
     if (run.id === 'mental') {
       const lv = run.score >= 14 ? 2 : run.score >= 6 ? 1 : 0;
-      run.q = mentalQ(lv);
+      run.q = Fresh.gen(() => mentalQ(lv), q => q.q);
       let h = '<div class="ml-q">' + run.q.q + ' = <span class="ml-in" id="mlIn">?</span></div><div class="ml-pad">';
       ['7', '8', '9', '4', '5', '6', '1', '2', '3', '⌫', '0', 'OK'].forEach(k => { h += '<button class="ml-key' + (k === 'OK' ? ' ok' : k === '⌫' ? ' bs' : '') + '" data-k="' + k + '">' + k + '</button>'; });
       h += '</div><div class="ml-fb" id="mlFb"></div>';
@@ -33519,7 +33588,7 @@ const JapanTrip = (function () {
       const cur = r[r.length - 1];
       const cand = JP_PREF.map(p => p.id).filter(id => !r.includes(id)).sort((a, b) => dist(cur, a) - dist(cur, b));
       const band = cand.slice(2, 14);   // となりすぎない 範囲から
-      r.push(pick(band.length ? band : cand));
+      r.push(Fresh.pick('jt:route', band.length ? band : cand));
     }
     return r;
   }
@@ -33537,7 +33606,7 @@ const JapanTrip = (function () {
     const fresh = r.asked === 0 && !r.clues.length && r.topAt !== r.i;
     if (r.asked === 0 && !r.clues.length) {
       // この 地点で 使う 手がかり (次の 県の 5つから 3つ)
-      r.pool = shuffle(P(nxt).c.slice()).slice(0, 3);
+      r.pool = Fresh.take('jt:c' + nxt, P(nxt).c, 3, x => x[1]);
     }
     if (fresh) { r.topAt = r.i; top(); }   // 同じ 地点での 再描画 (証言・ヒント・間違い) では 位置を 動かさない
     let h = header('第' + (r.ci + 1) + '事件 ' + esc(r.c.title), '地点 ' + (r.i + 1) + ' / ' + (r.route.length - 1) + ' ・ ' + '❤'.repeat(r.hearts) + '<span class="off">' + '❤'.repeat(3 - r.hearts) + '</span>', 'cases');
@@ -33637,8 +33706,9 @@ const JapanTrip = (function () {
     area().querySelectorAll('[data-q]').forEach(b => b.onclick = () => { sound('click'); quizStart(b.dataset.q); });
   }
   function quizStart(mode) {
-    let ids = shuffle(JP_PREF.map(p => p.id));
-    if (mode === 'cap') { const diff = JP_PREF.filter(p => p.cap.replace(/市$/, '') !== p.n.replace(/[都道府県]$/, '')).map(p => p.id); ids = shuffle(shuffle(diff).slice(0, 7).concat(shuffle(ids.filter(i => !diff.includes(i))).slice(0, 3))); }
+    const rid = 'jt:q' + mode; let ids = Fresh.order(rid, JP_PREF.map(p => p.id));
+    if (mode === 'cap') { const diff = JP_PREF.filter(p => p.cap.replace(/市$/, '') !== p.n.replace(/[都道府県]$/, '')).map(p => p.id); ids = shuffle(ids.filter(i => diff.includes(i)).slice(0, 7).concat(ids.filter(i => !diff.includes(i)).slice(0, 3))); }
+    ids = shuffle(ids.slice(0, 10)); Fresh.mark(rid, ids);
     qz = { mode: mode, list: ids.slice(0, 10), i: 0, ok: 0, miss: [] };
     quizQ();
   }
@@ -33853,14 +33923,14 @@ const TimeTravel = (function () {
   }
   function startCase(ci) {
     const c = CASES[ci], r = [c.start];
-    while (r.length < c.hops + 1) { const cand = E.map((e, i) => i).filter(i => i <= 11 && !r.includes(i) && Math.abs(i - r[r.length - 1]) >= 2); r.push(pick(cand)); }
+    while (r.length < c.hops + 1) { const cand = E.map((e, i) => i).filter(i => i <= 11 && !r.includes(i) && Math.abs(i - r[r.length - 1]) >= 2); r.push(Fresh.pick('tt:era', cand)); }
     run = { ci: ci, c: c, route: r, i: 0, phase: 'gap', miss: 0, hearts: 3 };
     stage();
   }
   // 時のゆがみ: その時代の もの 4つ + 3つ 以上 後の 時代の もの 1つ
   function gapScene(era) {
-    const own = shuffle(TT_THINGS.filter(x => x[0] === era)).slice(0, 4);
-    const odd = pick(TT_THINGS.filter(x => x[0] >= era + 3));
+    const own = Fresh.take('tt:th', TT_THINGS.filter(x => x[0] === era), 4, x => x[1]);
+    const odd = Fresh.pick('tt:odd', TT_THINGS.filter(x => x[0] >= era + 3), x => x[1]);
     return { items: shuffle(own.concat([odd])), odd: odd };
   }
   function stage() {
@@ -33875,7 +33945,7 @@ const TimeTravel = (function () {
       r.scene.items.forEach((x, k) => { h += '<button class="tt-item" data-k="' + k + '">' + esc(x[1]) + '</button>'; });
       h += '</div>';
     } else {
-      if (!r.clue) { const nx = r.route[r.i + 1]; r.clue = pick(TT_EVENTS.filter(x => x[1] === nx)); }
+      if (!r.clue) { const nx = r.route[r.i + 1]; r.clue = Fresh.pick('tt:ev', TT_EVENTS.filter(x => x[1] === nx), x => x[2]); }
       h += '<div class="tt-q">💨 クロノが 時空の 穴に 飛びこんだ! 残された メモには こう 書いてある…</div><div class="tt-memo">「次は <b>' + esc(r.clue[2]) + '</b> の 時代だ」</div><div class="tt-q">どの 時代へ 追う? 下の 年表から えらぼう。</div>' + line({ click: true, sel: Object.assign({}, r.wrongEra || {}) });
     }
     h += '<div id="ttFb"></div>';
@@ -33939,8 +34009,9 @@ const TimeTravel = (function () {
       area().innerHTML = h; bindGo(area()); $('ttOA').onclick = () => { sound('click'); orderStart(); }; return;
     }
     // 5つの 出来事 (年が 重ならない ように)
-    const pool = shuffle(TT_EVENTS), set = [];
+    const pool = Fresh.order('tt:ev', TT_EVENTS, x => x[2]), set = [];
     pool.forEach(x => { if (set.length < 5 && !set.some(y => Math.abs(y[0] - x[0]) < (od.round < 2 ? 40 : 8))) set.push(x); });
+    Fresh.mark('tt:ev', set, x => x[2]);
     od.set = set; od.picked = [];
     draw();
     function draw() {
@@ -33972,9 +34043,9 @@ const TimeTravel = (function () {
   let eq = null;
   function eraStart() {
     const Q = [];
-    shuffle(TT_EVENTS).slice(0, 4).forEach(x => Q.push({ text: '「' + x[2] + '」が あった 時代は?', era: x[1], note: yr(x[0]) + '・' + x[2] }));
-    shuffle(TT_PEOPLE).slice(0, 3).forEach(x => Q.push({ text: '「' + x[1] + '」(' + x[2] + ') が 活躍した 時代は?', era: x[0], note: x[1] + ' = ' + x[2] }));
-    shuffle(TT_THINGS).slice(0, 3).forEach(x => Q.push({ text: '「' + x[1] + '」が 見られるように なった 時代は?', era: x[0], note: x[1] }));
+    Fresh.take('tt:ev', TT_EVENTS, 4, x => x[2]).forEach(x => Q.push({ text: '「' + x[2] + '」が あった 時代は?', era: x[1], note: yr(x[0]) + '・' + x[2] }));
+    Fresh.take('tt:pp', TT_PEOPLE, 3, x => x[1]).forEach(x => Q.push({ text: '「' + x[1] + '」(' + x[2] + ') が 活躍した 時代は?', era: x[0], note: x[1] + ' = ' + x[2] }));
+    Fresh.take('tt:th', TT_THINGS, 3, x => x[1]).forEach(x => Q.push({ text: '「' + x[1] + '」が 見られるように なった 時代は?', era: x[0], note: x[1] }));
     eq = { list: shuffle(Q), i: 0, ok: 0, miss: [] }; eraQ();
   }
   function eraQ() {
@@ -34038,7 +34109,7 @@ const CodeLab = (function () {
   // ---------- 生成器 ----------
   const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const KANA = 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん';
-  const KANA_WORDS = ['たんてい', 'ひみつ', 'かいとう', 'たからもの', 'すいり', 'きんこ', 'はんにん', 'とけい', 'やまのうえ', 'みなと', 'さくら', 'しるし', 'つくえ', 'うみのいえ', 'ふたり', 'きつね', 'ひこうき', 'あおいとり', 'ものしり', 'くもり', 'おおきなき', 'ちかみち'];   // 濁点・小さい 字は 使わない (ずらせない ため)
+  const KANA_WORDS = ['たんてい', 'ひみつ', 'かいとう', 'たからもの', 'すいり', 'きんこ', 'はんにん', 'とけい', 'やまのうえ', 'みなと', 'さくら', 'しるし', 'つくえ', 'うみのいえ', 'ふたり', 'きつね', 'ひこうき', 'あおいとり', 'ものしり', 'くもり', 'おおきなき', 'ちかみち', 'さかな', 'ねこのあしあと', 'ふるいとけい', 'しろいふね', 'よるのえき', 'ほしのうみ', 'にわのいけ', 'あかいかさ', 'もりのいえ', 'おにいさん', 'たいよう', 'こうえん', 'ゆきのやま', 'くろいねこ', 'つきのひかり', 'まちあわせ', 'かわのほとり', 'かいてんいす', 'ふゆのよる', 'せんせい', 'やおやさん', 'ひとりのよる', 'まつりのよる'];   // 濁点・小さい 字は 使わない (ずらせない ため)
   const EN_FALLBACK = ['APPLE', 'RIVER', 'SPACE', 'CLOCK', 'BRIDGE', 'SECRET', 'PLANET', 'GARDEN', 'MUSEUM', 'WINDOW', 'ISLAND', 'TICKET', 'CASTLE', 'FOREST', 'SILVER'];
   function enWords(len) {
     let L = [];
@@ -34049,7 +34120,7 @@ const CodeLab = (function () {
   const shiftEn = (w, k) => w.split('').map(c => ABC[(ABC.indexOf(c) + k + 26) % 26]).join('');
   const shiftKana = (w, k) => w.split('').map(c => { const i = KANA.indexOf(c); return i < 0 ? c : KANA[(i + k + KANA.length) % KANA.length]; }).join('');
   function caesarEn(hard) {
-    const w = pick(enWords()), k = hard ? 1 + rnd(25) : 1 + rnd(4);
+    const w = Fresh.pick('cl:en', enWords()), k = hard ? 1 + rnd(25) : 1 + rnd(4);
     const same = shuffle(enWords(w.length).filter(x => x !== w)).slice(0, 3);
     while (same.length < 3) same.push(shiftEn(w, same.length + 1));
     const opts = shuffle([w].concat(same));
@@ -34057,7 +34128,7 @@ const CodeLab = (function () {
       exp: '各文字を ' + k + 'つ 前へ もどす: ' + shiftEn(w, k) + ' → ' + w + '。' + (hard ? 'ヒント: 選択肢の 1文字目と 暗号の 1文字目の ずれを 調べ、ほかの 文字でも 同じ ずれか 確かめる。' : ''), digit: k % 10, tool: 'abc' };
   }
   function caesarKana() {
-    const w = pick(KANA_WORDS), k = 1 + rnd(5);
+    const w = Fresh.pick('cl:kana', KANA_WORDS), k = 1 + rnd(5);
     const same = shuffle(KANA_WORDS.filter(x => x !== w && Math.abs(x.length - w.length) <= 1)).slice(0, 3);
     const opts = shuffle([w].concat(same));
     return { kind: 'kana', title: 'ずらし暗号 (ひらがな)', q: '<div class="cl-cipher kana">' + shiftKana(w, k) + '</div><p class="cl-p">五十音 (あいうえお…わをん) を <b>' + k + '文字 後ろ</b>へ ずらして ある。元の ことばは?</p>', opts: opts, ans: opts.indexOf(w), exp: '1文字ずつ ' + k + '文字 前に もどす: ' + shiftKana(w, k) + ' → ' + w + '。「ん」の 次は「あ」に もどる。', digit: k, tool: 'kana' };
@@ -34083,7 +34154,7 @@ const CodeLab = (function () {
   }
   const MORSE = { A: '・－', B: '－・・・', C: '－・－・', D: '－・・', E: '・', F: '・・－・', G: '－－・', H: '・・・・', I: '・・', J: '・－－－', K: '－・－', L: '・－・・', M: '－－', N: '－・', O: '－－－', P: '・－－・', Q: '－－・－', R: '・－・', S: '・・・', T: '－', U: '・・－', V: '・・・－', W: '・－－', X: '－・・－', Y: '－・－－', Z: '－－・・' };
   function morseQ() {
-    const w = pick(enWords().filter(x => x.length <= 5).concat(['SOS', 'MAP', 'KEY', 'CODE', 'GOLD', 'SAFE', 'BOX', 'SPY', 'CLUE']));
+    const w = Fresh.pick('cl:morse', enWords().filter(x => x.length <= 5).concat(['SOS', 'MAP', 'KEY', 'CODE', 'GOLD', 'SAFE', 'BOX', 'SPY', 'CLUE']));
     const same = shuffle(enWords(w.length).concat(['MAP', 'KEY', 'BOX', 'SPY', 'CODE', 'GOLD', 'SAFE', 'CLUE']).filter(x => x !== w && x.length === w.length)).slice(0, 3);
     while (same.length < 3) same.push(w.split('').reverse().join('') + same.length);
     const opts = shuffle([w].concat(same));
@@ -34107,7 +34178,7 @@ const CodeLab = (function () {
     }
     return seqQ(false);
   }
-  const KINDS = { caesar: () => caesarEn(false), caesar2: () => caesarEn(true), kana: caesarKana, seq: () => seqQ(false), seq2: () => seqQ(true), morse: morseQ, liar: liarQ };
+  const KINDS = { caesar: () => caesarEn(false), caesar2: () => caesarEn(true), kana: caesarKana, seq: () => Fresh.gen(() => seqQ(false)), seq2: () => Fresh.gen(() => seqQ(true)), morse: morseQ, liar: () => Fresh.gen(liarQ) };
 
   // ---------- 道具 ----------
   function tool(t) {
@@ -34273,7 +34344,7 @@ const NewsDetective = (function () {
   // ---------- 生成器 ----------
   // A: 縦軸が 0から 始まらない グラフ
   function graphQ() {
-    const topic = pick([['A社', 'B社', 'ジュースの 売り上げ', '万本'], ['1組', '2組', 'テストの 平均点', '点'], ['ことし', 'きょねん', '図書館の 1日の 利用者', '人'], ['新型', '旧型', 'スマホの 電池の もち', '時間']]);
+    const topic = Fresh.pick('nd:graph', [['A社', 'B社', 'ジュースの 売り上げ', '万本'], ['1組', '2組', 'テストの 平均点', '点'], ['ことし', 'きょねん', '図書館の 1日の 利用者', '人'], ['新型', '旧型', 'スマホの 電池の もち', '時間'], ['東町', '西町', '公園に 来た 人', '人'], ['A店', 'B店', 'ドーナツの 売り上げ', '個'], ['4年生', '5年生', '借りた 本の 数', '冊'], ['月曜日', '火曜日', '電車の 乗客', '人'], ['赤チーム', '白チーム', '玉入れの 玉の 数', '個'], ['A小学校', 'B小学校', '集めた 空きかん', 'kg'], ['ことしの 夏', '去年の 夏', 'アイスの 売り上げ', '万個'], ['北の 畑', '南の 畑', 'じゃがいもの 収穫', 'kg']], x => x[2]);
     const base = topic[3] === '点' ? 70 + rnd(10) : topic[3] === '時間' ? 18 + rnd(5) : 100 + rnd(80);
     const a = base + Math.max(1, Math.round(base * (0.03 + rnd(5) / 100))), b = base;
     const y0 = Math.floor(b * 0.97), y1 = Math.ceil(a * 1.01);
@@ -34289,10 +34360,17 @@ const NewsDetective = (function () {
     ['日本の 首都は 東京だ。', 1], ['東京は 住むには 人が 多すぎる。', 0], ['新しい 駅は 2027年に 開業する 予定だと 市が 発表した。', 1], ['新しい 駅が できれば 町は きっと 元気に なる。', 0],
     ['調査では 小学生の 6割が 自分の スマホを 持っている と 答えた。', 1], ['小学生に スマホは まだ 早い。', 0], ['選手は 100m を 9秒台で 走った。', 1], ['あの 選手は 史上 最高の スプリンターだ。', 0],
     ['市の 図書館は 月曜日が 休館日だ。', 1], ['図書館は 毎日 開ける べきだ。', 0], ['地球は 約1年で 太陽の 周りを 1周する。', 1], ['宇宙旅行は お金の むだ だ。', 0],
+    ['日本で 一番 長い 川は 信濃川だ。', 1], ['川の 近くに 住む のが 一番 楽しい。', 0], ['この 電車は 1時間に 6本 走って いる。', 1], ['電車の 本数は もっと 多い 方が 便利で いい。', 0],
+    ['市長は 来年度の 予算を 発表した。', 1], ['市長の 発表は 分かりやすくて すばらしかった。', 0], ['この 映画の 上映時間は 118分だ。', 1], ['この 映画は 長すぎて たいくつだ。', 0],
+    ['ことしの 稲の 収穫は 去年より 3% 多かった。', 1], ['お米は パンより おいしい。', 0], ['チーターは 陸の 動物で 一番 速く 走る。', 1], ['チーターは 一番 かっこいい 動物だ。', 0],
+    ['昨日の 試合は 3対2で 青チームが 勝った。', 1], ['昨日の 試合は 青チームが 勝って 当然だった。', 0], ['この 橋は 1998年に 開通した。', 1], ['この 橋から 見る 夕日は 世界一だ。', 0],
+    ['月は 地球の 周りを 回って いる。', 1], ['月を 見る なら 秋が 一番だ。', 0], ['図書館の 貸し出しは 1人 10冊まで だ。', 1], ['10冊では 少なすぎる。', 0],
+    ['専門家は「ことしの 冬は 寒く なる」と 話した。', 1], ['寒い 冬は だれでも きらいだ。', 0], ['この 薬は 2020年に 国に 認められた。', 1], ['薬は なるべく 飲まない 方が いい。', 0],
+    ['学校の プールの 長さは 25m だ。', 1], ['水泳は 一番 体に いい スポーツだ。', 0], ['消費税は 1989年に 始まった。', 1], ['税金は もっと 安く する べきだ。', 0],
     ['この ゲームは 発売 1週間で 50万本 売れた。', 1], ['この ゲームは 子どもに 悪い 影響を あたえる。', 0], ['きょうの 朝刊の 1面は 地震の ニュースだった。', 1], ['新聞は ネットの ニュースより 信用できる。', 0],
   ];
   function factQ() {
-    const t = pick(FO);
+    const t = Fresh.pick('nd:fo', FO, x => x[0]);
     return { kind: 'fact', title: '事実か 意見か', q: '<div class="nd-quote">' + esc(t[0]) + '</div><p class="nd-p">これは 確かめられる「事実」? それとも 人の 考えである「意見」?</p>', opts: ['事実', '意見'], ans: t[1] ? 0 : 1,
       exp: t[1] ? '数字・記録・発表など、正しいか どうか 調べて 確かめられる ことは「事実」。' : '「〜べきだ」「美しい」「おいしい」「きっと」など、人に よって 考えが 違う ことは「意見」。' };
   }
@@ -34305,10 +34383,22 @@ const NewsDetective = (function () {
     ['電車が 止まって いるか 知りたい', '鉄道会社の 運行情報', ['3日前の ニュース', '知らない 人の 書きこみ', '駅の 近くの お店の 人の 予想']],
     ['歴史の 年号を 確かめたい', '教科書や 百科事典 (複数で 確認)', ['作者 不明の ブログ', '友だちの 記憶', 'クイズ番組の 感想']],
     ['選挙の 投票日を 知りたい', '選挙管理委員会の お知らせ', ['チェーンメール', '動画の サムネイル', 'うわさ話']],
+    ['新しい ゲーム機の 発売日を 知りたい', 'ゲーム会社の 公式発表', ['「らしいよ」と いう 書きこみ', '動画の タイトル', '友だちの お兄さんの 話']],
+    ['食べ物の アレルギーの 成分を 確かめたい', '商品の 袋の 成分表示', ['食べた 人の 感想', '商品の CM', '見た目の 印象']],
+    ['インフルエンザの 流行を 知りたい', '国や 県の 保健の 機関の 発表', ['SNS で 見た 1人の 体験', '去年の 記事', 'テレビドラマの 話']],
+    ['となりの 県の 人口を 知りたい', '県や 国の 統計 (国勢調査)', ['昔の 地図帳', 'クイズアプリの 書きこみ', '県に 行った ことが ある 人の 印象']],
+    ['野球の 試合の 結果を 正しく 知りたい', '球団や リーグの 公式の 記録', ['試合前の 予想記事', 'ファンの 願い', '名前の ない 掲示板']],
+    ['宇宙の 新しい 発見に ついて 知りたい', '研究した 機関の 発表 (JAXA・NASA など)', ['SF 映画', '「衝撃!」と いう 題の 動画', '宇宙好きの 人の 想像']],
+    ['学校の 運動会が あるか 知りたい (朝、雨)', '学校からの 連絡', ['空を 見た 感じ', '別の 学校の 友だちの 話', '去年の 運動会の 日記']],
+    ['川の 水が 増えて 危ないか 知りたい', '国や 市が 出す 川の 防災情報', ['川を 見に 行った 人の 動画を 待つ', '自分の 目で 川へ 見に 行く', '「だいじょうぶ」と いう うわさ']],
+    ['昔の 人の くらしを 調べたい', '博物館の 資料と 専門の 本', ['時代劇の アニメ', 'ゲームの 登場人物の 説明', 'だれが 書いたか 分からない まとめ']],
+    ['ある 動物が 絶滅しそうか 知りたい', '環境省の レッドリスト', ['ペットショップの 広告', '動物の 出る まんが', '「最近 見ない」と いう 1人の 感想']],
+    ['新しい 駅の 場所を 知りたい', '市や 鉄道会社の 発表した 計画', ['不動産の チラシの 絵', '近所の うわさ', '5年前の 予想図']],
+    ['外国の 今の 時こくと 祝日を 知りたい', 'その 国の 政府・大使館の サイト', ['旅行した 人の 10年前の 日記', '映画の 場面', '想像で 書いた ブログ']],
     ['世界の 人口を 知りたい', '国連など 公的機関の 統計', ['個人の 予想', 'ゲームの 中の 設定', '10年 以上 前の テレビ番組']],
   ];
   function srcQ() {
-    const t = pick(SRC), opts = shuffle([t[1]].concat(t[2]));
+    const t = Fresh.pick('nd:src', SRC, x => x[0]), opts = shuffle([t[1]].concat(t[2]));
     return { kind: 'src', title: '情報源を 選ぶ', q: '<p class="nd-p"><b>' + esc(t[0]) + '</b>。一番 信頼できる 情報源は?</p>', opts: opts, ans: opts.indexOf(t[1]), exp: '「だれが・いつ・何を もとに」出した 情報かを 確かめる。公式の 機関・専門家・最新の 発表が 基本。うわさや 古い 情報、出どころ不明の 投稿は 要注意。' };
   }
   // D: 相関と 因果
@@ -34320,16 +34410,26 @@ const NewsDetective = (function () {
     ['テレビを 長く 見る 子ほど、成績が 低い という 調査が ある', '他の 要因 (勉強時間・睡眠など) も 関係するので、テレビだけが 原因とは 言えない'],
     ['朝ごはんを 食べる 子ほど、テストの 点が 高い という 調査が ある', '生活リズムなど 別の 要因も ある (朝ごはん だけで 点が 上がるとは 限らない)'],
     ['病院が 多い 町ほど、病気の 人が 多い', '人口が 多い (人が 多い 町は 病院も 患者も 多い)'],
+    ['クーラーが よく 売れる 月は、熱中症の 人も 多い', '気温が 高い (暑いから クーラーも 売れるし、熱中症も 増える)'],
+    ['本を たくさん 読む 子ほど、背が 高い (小学生 全体で 調べた 場合)', '学年が 上 (上の 学年ほど 本も 多く 読み、背も 高い)'],
+    ['交番が 多い 地区ほど、事件の 数も 多い', '人が 多く 集まる 場所 (人が 多いから 交番も 事件も 多い)'],
+    ['マスクを して いる 人が 多い 週は、せきを する 人も 多い', 'かぜの 流行 (かぜが はやるから マスクも せきも 増える)'],
+    ['コンビニが 多い 市ほど、学校の 数も 多い', '市の 人口 (人が 多いと 店も 学校も 多い)'],
+    ['手ぶくろが 売れる 月は、スキー場の 客も 多い', '寒い 季節 (冬だから 手ぶくろも スキーも 増える)'],
+    ['たくさん 練習した 日の 次の 日は、よく 負ける と いう チームが ある', '強い 相手との 試合の 前に 練習を 増やして いる 可能性 (相手の 強さ)'],
+    ['「お守り」を 持つ 人の 方が 合格が 多かった と いう 話', '熱心に 勉強する 人ほど お守りも 買う 可能性 (お守りの 力とは 言えない)'],
+    ['にわとりが 鳴くと、いつも 太陽が のぼる', '朝に なる 時こく (にわとりが 太陽を 動かして いる わけでは ない)'],
+    ['風車が 速く 回る 日は、海の 波が 高い', '風の 強さ (強い 風が 風車も 波も 動かす)'],
     ['セミが たくさん 鳴く 日は、プールに 来る 人が 多い', '夏の 暑い 時期 (セミも プールも 夏に 多い)'],
   ];
   function corQ() {
-    const t = pick(COR), others = shuffle(COR.filter(x => x !== t)).slice(0, 2).map(x => x[1]);
+    const t = Fresh.pick('nd:cor', COR, x => x[0]), grp = x => /暑/.test(x[1]) ? 'h' : /人口|人が 多/.test(x[1]) ? 'p' : /学年/.test(x[1]) ? 'g' : x[0], others = shuffle(COR.filter(x => grp(x) !== grp(t))).slice(0, 2).map(x => x[1]);
     const opts = shuffle([t[1], 'だから 前の ことが 後の ことの 原因だ'].concat(others.slice(0, 2)));
     return { kind: 'cor', title: '相関と 因果', q: '<div class="nd-quote">「' + esc(t[0]) + '」</div><p class="nd-p">ブランク団:「だから 一方が もう一方の 原因だ!」── 本当は どう 考えるのが 正しい?</p>', opts: opts, ans: opts.indexOf(t[1]), exp: '2つの ことが 一緒に 起きても (相関)、一方が 原因 (因果) とは 限らない。両方に 関係する「第3の 要因」が 隠れて いないか 考えよう。正解: ' + t[1] + '。' };
   }
   // E: 見出しの 大げさ
   function headQ() {
-    const T = pick([['市民マラソンの 参加者', '人', 200 + rnd(300)], ['動物園の 来場者', '万人', 30 + rnd(30)], ['町の パン屋の 新作の 売り上げ', '個', 80 + rnd(60)], ['図書館で 借りられた 本', '冊', 1000 + rnd(2000)]]);
+    const T = Fresh.pick('nd:head', [['市民マラソンの 参加者', '人', 200 + rnd(300)], ['動物園の 来場者', '万人', 30 + rnd(30)], ['町の パン屋の 新作の 売り上げ', '個', 80 + rnd(60)], ['図書館で 借りられた 本', '冊', 1000 + rnd(2000)], ['水族館の 入場者', '人', 3000 + rnd(3000)], ['町の 自転車の 数', '台', 700 + rnd(900)], ['ハンバーガー店の 客', '人', 400 + rnd(300)], ['新しい 遊園地の 入場者', '万人', 60 + rnd(60)], ['いちごの 収穫', 'kg', 900 + rnd(900)], ['学校の 花だんの 花', '本', 150 + rnd(200)], ['バスの 利用者', '人', 2000 + rnd(2500)], ['まつりの 屋台', '店', 40 + rnd(50)], ['スケート場の 客', '人', 500 + rnd(700)]], x => x[0]);
     const before = T[2], after = before + Math.max(1, Math.round(before * (0.02 + rnd(4) / 100)));
     const pct = Math.round((after - before) / before * 1000) / 10;
     const opts = shuffle(['見出しは 大げさ。実際は 約' + pct + '% の 増加に すぎない', '見出しの とおり、数が 何倍にも なった', '数が 減ったのに 増えたと うそを 書いている', '見出しと 記事は 同じ ことを 言っている']);
@@ -34337,12 +34437,19 @@ const NewsDetective = (function () {
   }
   // F: 割合の 読みちがい
   function rateQ() {
-    const T = pick([
+    const T = Fresh.pick('nd:rate', [
+      () => { const a = 50 * (2 + rnd(5)); return { q: '「半額 セール! いつもの 5割引」。でも 前の 週に ' + a + '円だった 品物が、セールの 前の 日に ' + 2 * a + '円に 値上げ されて いた。', ok: '5割引でも 前の 週の 値段と 同じ ' + a + '円で、安く なって いない', ng: ['前の 週の 半分の 値段で 買える', '5割引だから 必ず 得を する', '値段は ' + 2 * a + '円に なる'], exp: 2 * a + '円の 5割引 = ' + a + '円。何の 値段から 引いたのか (もとに する 量) を 確かめよう。' }; },
+      () => { const n = 20 + 5 * rnd(5); return { q: '「' + n + '% 引きの あと、さらに 10% 引き!」。合わせて ' + (n + 10) + '% 引きだと 書いた 記事が ある。', ok: '2回目の 10% は 安く なった 値段に かかる ので、合わせて ' + (n + 10) + '% より 小さい', ng: ['ちょうど ' + (n + 10) + '% 引きに なる', '10% 引きだけが 使える', '合わせると もとの 値段に もどる'], exp: '1000円なら ' + (1000 - n * 10) + '円 → その 10% 引きで ' + (900 - n * 9) + '円。割合は もとに する 量が 変わると 足せない。' }; },
+      () => { const a = 30 + rnd(20); return { q: '「平均 ' + a + '点の クラスだから、' + a + '点の 人が 一番 多い」と 書いて ある。', ok: '平均だけでは、その 点の 人が 多いか どうかは 分からない', ng: ['平均点の 人が 必ず 一番 多い', '全員が ' + a + '点だった', '半分の 人が ちょうど ' + a + '点だった'], exp: '0点と ' + 2 * a + '点の 人だけでも 平均は ' + a + '点に なる。平均の ほかに 散らばり方も 見よう。' }; },
+      () => { const n = 100 * (2 + rnd(4)); return { q: 'ゲームの 好きな 人が 集まる 会場で ' + n + '人に 聞くと、95% が「ゲームは 好き」と 答えた。「日本人の 95% が ゲーム好き!」と いう 見出し。', ok: '聞いた 相手が かたよって いるので、日本人 全体の ことは 言えない', ng: [n + '人も 聞いたから 日本人 全体と 同じ', '95% は 大きい 数だから 正しい', '会場は 結果に 関係ない'], exp: '人数が 多くても、選び方が かたよって いると 全体の ことは 分からない。' }; },
+      () => { const a = 2 + rnd(4); return { q: 'スピード違反が ' + a + '件 → ' + (a + 1) + '件に なった 町で「違反が ' + Math.round(100 / a) + '% も 増えた!」と いう ニュース。', ok: 'もとの 数が 小さいので、1件 増えた だけで 割合が 大きく 見える', ng: ['町中で 違反が 起きて いる', Math.round(100 / a) + '件 増えた', '違反は 減って いる'], exp: '1 ÷ ' + a + ' = 約' + Math.round(100 / a) + '%。割合と いっしょに 実際の 件数も 見る こと。' }; },
+      () => { const p = 60 + 5 * rnd(6); return { q: '「降水確率 ' + p + '%」の 予報を 見て「' + p + '% の 強さの 雨が 降る」と 言う 人が いる。', ok: '雨が 降る 可能性の 大きさで、雨の 強さの ことでは ない', ng: ['1日の ' + p + '% の 時間 ずっと 雨が 降る', '町の ' + p + '% の 場所だけ 雨が 降る', '数字が 大きいほど 大雨に なる'], exp: '降水確率 ' + p + '% = 同じ 予報を 100回 出したら 約' + p + '回は 1mm 以上の 雨が 降る と いう 意味。' }; },
+      () => { const a = 10 + rnd(10), b = a + 10; return { q: 'アンケートで「はい」が ' + a + '% から ' + b + '% に なった。「10% 増えた」と 書いた 記事が ある。', ok: '正しくは「10ポイント 増えた」。割合で 言うと 約' + Math.round(1000 / a) + '% 増えて いる', ng: ['「はい」の 人が 10人 増えた', '全体の 人数が 10% 増えた', '「はい」は 減って いる'], exp: a + '% → ' + b + '% の 差は「10ポイント」。もとの ' + a + '% と くらべると 10 ÷ ' + a + ' = 約' + Math.round(1000 / a) + '% の 増加。' }; },
       () => { const a = 2 + rnd(3); return { q: 'ある 病気に かかる 人が「2倍に 増えた!」。調べると 1万人に ' + a + '人 → 1万人に ' + 2 * a + '人 だった。', ok: 'たしかに 2倍だが、もともと とても 少ない 数で、1万人あたり ' + a + '人 増えた だけ', ng: ['1万人の 半分が かかる ように なった', '町の ほとんどの 人が かかった', '数は 変わって いない'], exp: '「2倍」のような 割合の 変化だけで なく、もとの 数 (1万人に ' + a + '人) も 見る こと。' }; },
       () => { const n = 10 + rnd(10); return { q: '「この ゲームを 遊んだ 人の 90% が 満足!」。よく 読むと 調査した のは ' + n + '人 だけ だった。', ok: '調べた 人数が 少ないので、全体の 意見とは 言い切れない', ng: ['日本中の 90% が 満足している', '少ない 人数の 方が 正確だ', '人数は 結果に 関係ない'], exp: '調査の 人数 (標本の 大きさ) が 少ないと、たまたまの かたよりが 大きく なる。' }; },
       () => { return { q: '「3人に 1人が 持っている!」と 広告に ある。', ok: '約33% (3分の1) の 人が 持っている という 意味', ng: ['ほとんど 全員が 持っている', '3人しか 持っていない', '100人中 3人が 持っている'], exp: '3人に 1人 = 1 ÷ 3 ≒ 0.33 = 約33%。言い方を 変えて 多く 見せる ことが ある。' }; },
       () => { const p = 40 + rnd(20); return { q: '「' + p + '% が 賛成!」と 書かれた 調査。でも 質問は「〇〇に 反対しますか?」で、「いいえ」と 答えた 人を 賛成と 数えていた。', ok: '質問の 仕方で 結果が 変わる ので、そのまま 信じない 方が いい', ng: ['' + p + '% が 賛成なのは 間違いない', '質問の 仕方は 結果に 関係ない', '反対の 人は 0人だった'], exp: '「反対しない」=「賛成」とは 限らない (わからない・どちらでもない 人も いる)。質問文も 確かめよう。' }; },
-    ])();
+    ], x => String(x).slice(0, 160))();
     const opts = shuffle([T.ok].concat(T.ng));
     return { kind: 'rate', title: '割合・調査の わな', q: '<div class="nd-quote">' + esc(T.q) + '</div><p class="nd-p">正しい 考え方は どれ?</p>', opts: opts, ans: opts.indexOf(T.ok), exp: T.exp };
   }
@@ -34558,6 +34665,30 @@ const KC_QUIZ = [
   ['子どもの 権利条約で「子ども」と されるのは 何歳 未満?', '18歳', '15歳', '20歳', '12歳', '1989年 国連で 採択、日本は 1994年に 批准。'],
   ['裁判の 判決が 出たが、新しい 証拠が 見つかって 裁判を やり直す ことを 何と いう?', '再審', '控訴', '上告', '和解', 'えん罪 (無実の 罪) を 救う ための 仕組み。'],
   ['民事裁判で、判決では なく 原告と 被告が 話し合って 解決する ことを 何と いう?', '和解', '控訴', '起訴', '黙秘', '民事裁判では 和解で 終わる ことも 多い。'],
+  ['日本国憲法が 施行された 年は?', '1947年', '1946年', '1889年', '1952年', '1946年 11月3日に 公布、1947年 5月3日に 施行 (憲法記念日)。'],
+  ['法律を つくる ことが できる ただ 1つの 機関は?', '国会', '内閣', '最高裁判所', '警察庁', '憲法 第41条「国の 唯一の 立法機関」。'],
+  ['内閣の 最高責任者は?', '内閣総理大臣', '天皇', '衆議院議長', '最高裁判所長官', '国会議員の 中から 国会の 議決で 指名される。'],
+  ['国会は 衆議院と もう 1つ、何で できて いる?', '参議院', '貴族院', '枢密院', '県議会', '2つの 院が ある しくみを 二院制と いう。'],
+  ['国民の 三大義務に 入って いない ものは?', '投票する 義務', '税金を 納める 義務', '働く 義務', '子どもに 普通教育を 受けさせる 義務', '投票は 義務では なく 権利 (参政権)。'],
+  ['選挙で 投票できるのは 何歳から?', '18歳', '20歳', '16歳', '15歳', '2016年から 20歳 → 18歳に 引き下げられた。'],
+  ['親の 同意なしで 契約が できる「成年」は 何歳から?', '18歳', '20歳', '16歳', '22歳', '2022年 4月に 民法が 変わり、20歳 → 18歳に なった。'],
+  ['お金が なくて 弁護人を たのめない 被告人の ために、国の 費用で つける 弁護人は?', '国選弁護人', '検察官', '裁判員', '保護司', '憲法 第37条。だれでも 弁護を 受けられる ように する ため。'],
+  ['警察が 家の 中を 調べる とき、原則 必要な「令状」を 出すのは だれ?', '裁判官', '警察署長', '検察官', '市長', '憲法 第35条。警察が かってに 家へ 入れない ように 裁判官が チェックする。'],
+  ['高等裁判所は 全国に いくつ ある?', '8か所', '1か所', '47か所', '50か所', '札幌・仙台・東京・名古屋・大阪・広島・高松・福岡。'],
+  ['地方裁判所は 北海道に 4つ、ほかの 都府県に 1つずつ ある。全部で いくつ?', '50か所', '47か所', '43か所', '8か所', '4 + 46 = 50。家庭裁判所も 同じ 数 ある。'],
+  ['第一審の 判決に 不服で、第二審の 裁判所に うったえる ことを 何と いう?', '控訴', '上告', '再審', '起訴', '第二審 → 第三審は「上告」。'],
+  ['都道府県や 市区町村の 議会が つくる、その 地域だけの きまりは?', '条例', '憲法', '政令', '条約', '法律の はんいの 中で つくる ことが できる。'],
+  ['人が かいた 絵や 作った 音楽を、かってに コピーして 公開すると 何を 侵害する?', '著作権', '生存権', '参政権', '黙秘権', '日本では 作者が なくなって から 70年 守られる。'],
+  ['自分の 名前や 住所などを かってに 広められない 権利は?', 'プライバシーの 権利', '参政権', '団結権', '請願権', '憲法に 直接 書いて いない「新しい 人権」の 1つ。'],
+  ['訪問販売 などで 契約しても、決まった 期間なら 無条件で 取り消せる 制度は?', 'クーリング・オフ', 'リコール', '和解', '黙秘', '訪問販売は 8日間。「頭を 冷やす」と いう 意味。'],
+  ['テレビの 欠陥で 火が 出て けがを した。作った 会社の 責任を 定めた 法律は?', '製造物責任法 (PL法)', '労働基準法', '独占禁止法', '著作権法', '会社の 不注意を 証明しなくても、欠陥が 分かれば つぐないを 求められる。'],
+  ['1日 8時間・週 40時間 など、働く 時間の 限度を 決めて いる 法律は?', '労働基準法', '製造物責任法', '消費者基本法', '公職選挙法', '働く 人を 守る ための 最低の 基準を 決めて いる。'],
+  ['刑法で、罰を 受けないと されて いるのは 何歳 未満?', '14歳', '12歳', '16歳', '18歳', '刑法 第41条。罰の かわりに、立ち直る ための 指導が 考えられる。'],
+  ['裁判を 法廷で 見る ことを 何と いう?', '傍聴', '証言', '尋問', '弁論', '裁判は 原則 公開 (憲法 第82条)。だれでも 見に 行ける。'],
+  ['証人が 話す 前に「うそを 言いません」と 約束する ことを 何と いう?', '宣誓', '黙秘', '起訴', '和解', '宣誓した 証人が わざと うそを 言うと 偽証罪に なる。'],
+  ['裁判官が 判断する とき、したがわなければ ならない ものは?', '憲法と 法律', '総理大臣の 命令', '国会の 多数決', '新聞の 意見', '憲法 第76条「その 良心に 従い 独立して」= 司法権の 独立。'],
+  ['日本国憲法の 3つの 原則に 入って いない ものは?', '天皇主権', '国民主権', '基本的人権の 尊重', '平和主義', '天皇主権は 大日本帝国憲法の 考え方。'],
+  ['「すべての 人間は 生まれながらに 自由で 平等」と した 世界人権宣言が 採択された 年は?', '1948年', '1919年', '1964年', '1989年', '国際連合の 総会で 採択された。12月10日は 人権デー。'],
 ];
 
 ;
@@ -34599,7 +34730,7 @@ const KidsCourt = (function () {
   }
   // ---------- クイズ ----------
   let qz = null;
-  function quizStart() { qz = { list: shuffle(KC_QUIZ).slice(0, 10), i: 0, ok: 0 }; quizQ(); }
+  function quizStart() { qz = { list: Fresh.take('kc', KC_QUIZ, 10, r => r[0]), i: 0, ok: 0 }; quizQ(); }
   function quizQ() {
     top();
     if (qz.i >= qz.list.length) { const d = data(), nb = qz.ok > (d.best || 0); d.best = Math.max(d.best || 0, qz.ok); save(); area().innerHTML = header('📝 法律クイズ 結果', '', 'home') + '<div class="kc-res"><b>' + qz.ok + '</b> / 10' + (nb ? ' 🏆' : '') + '</div><button class="kc-go" id="kcQA">🔁 もう一度</button>'; bindGo(area()); $('kcQA').onclick = () => { sound('click'); quizStart(); }; return; }
@@ -37374,13 +37505,7 @@ function vlStartQuiz(filter) {
     alert('クイズに必要な単語が 4個以上 必要です。');
     return;
   }
-  // Shuffle
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  const count = Math.min(15, pool.length);
-  VlearnState.quizPool = pool.slice(0, count);
+  VlearnState.quizPool = Fresh.take('vl:' + cat.id, pool, 15, w => w.en);   // 最近 出た 単語は 後回し
   VlearnState.quizDistractors = cat.words;
   VlearnState.quizFilter = filter;
   VlearnState.quizIdx = 0;
@@ -37801,6 +37926,24 @@ const MAIN_STORY = {
     ['地層は 普通、下の 層ほど?', ['古い', '新しい', 'やわらかい', 'うすい']],
     ['てこで 支点から 遠い ところを おすと?', ['小さな 力で 持ち上げられる', '大きな 力が いる', '持ち上がらない', '力は 変わらない']],
     ['磁石の N極どうしを 近づけると?', ['しりぞけ合う', '引き合う', '何も 起きない', 'S極に 変わる']],
+    ['電磁石の コイルの まき数を 増やすと (電流は 同じ)?', ['強く なる', '弱く なる', '変わらない', '磁石で なくなる']],
+    ['石灰水に 二酸化炭素を 通すと?', ['白く にごる', '青く なる', '赤く なる', 'あわが 出て 消える']],
+    ['昆虫の あしは 何本?', ['6本', '8本', '10本', '4本']],
+    ['心臓から 送り出される 血液が 流れる 血管は?', ['動脈', '静脈', '毛細血管', '気管']],
+    ['上弦の月が 真南に 見えるのは いつごろ?', ['夕方 (午後6時ごろ)', '真夜中', '明け方', '正午']],
+    ['BTB よう液を 酸性の 水よう液に 入れると 何色?', ['黄色', '青色', '緑色', '赤色']],
+    ['1年で 太陽が 一番 高く のぼる 日は (日本)?', ['夏至', '冬至', '春分', '秋分']],
+    ['同じ 体積で くらべて 一番 重いのは?', ['鉄', 'アルミニウム', '氷', '木']],
+    ['あたためられた 空気は どう 動く?', ['上へ 動く', '下へ 動く', '動かない', '横だけに 動く']],
+    ['うすい 塩酸に アルミニウムを 入れると 出る 気体は?', ['水素', '酸素', '二酸化炭素', 'ちっ素']],
+    ['川の 曲がった ところの 外側は どう なる?', ['流れが 速く、岸が けずられる', '流れが おそく、すなが たまる', '流れが 止まる', '内側と 同じ']],
+    ['多くの 種子の 発芽に 必要で ない ものは?', ['光', '水', '空気', 'ちょうど よい 温度']],
+    ['だ液が 分解する 養分は?', ['でんぷん', 'たんぱく質', 'しぼう', '食塩']],
+    ['月食の とき、まっすぐ ならぶ 順番は?', ['太陽・地球・月', '太陽・月・地球', '地球・太陽・月', '月・太陽・地球']],
+    ['熱が 一番 伝わりやすいのは?', ['銅', 'ガラス', '木', '水']],
+    ['水 80g に 食塩 20g を とかした 食塩水の 濃さは?', ['20%', '25%', '80%', '16%']],
+    ['北極星の 見える 高さ (角度) は 何と 同じ?', ['その 土地の 北緯', 'その 土地の 東経', '気温', '月の 高さ']],
+    ['植物の 葉から 水が 水じょう気に なって 出る はたらきは?', ['蒸散', '光合成', '呼吸', '受粉']],
   ],
 };
 
@@ -38042,27 +38185,27 @@ const MainStory = (function () {
   function bossQs() {
     const S = [];
     // 1 英語 (英検2級 大問1)
-    const E = shuffle(typeof EIKEN_G2_PART1 !== 'undefined' ? EIKEN_G2_PART1 : []).slice(0, 3);
+    const E = Fresh.take('ms:g2', typeof EIKEN_G2_PART1 !== 'undefined' ? EIKEN_G2_PART1 : [], 3, x => x.q);
     S.push({ name: '英語の 試練', icon: '🔤', qs: E.map(it => ({ q: it.q, opts: it.options, a: it.answer, exp: it.exp || '' })) });
     // 2 算数 (インド式)
     const T = IM.T.filter(t => t.ans === 'num' && t.course !== 'tatsujin');
-    S.push({ name: '算数の 試練', icon: '🔢', qs: shuffle(T).slice(0, 3).map(t => {
+    S.push({ name: '算数の 試練', icon: '🔢', qs: Fresh.take('ms:im', T, 3, t => t.id).map(t => {
       const ex = t.make(t.rand(1)), a = ex.a, ds = new Set([a]);
       [a + 10, a - 10, a + 1, a - 1, a + 100, a + 9].forEach(v => { if (ds.size < 4 && v > 0) ds.add(v); });
       const opts = shuffle([...ds]);
       return { q: ex.q + ' = ?', opts: opts.map(String), a: opts.indexOf(a), exp: t.name + ': ' + t.short };
     }) });
     // 3 地理 (世界追跡の 都市)
-    const C = shuffle(WORLD_CITIES).slice(0, 3);
+    const C = Fresh.take('ms:city', WORLD_CITIES, 3, c => c.id);
     S.push({ name: '地理の 試練', icon: '🌍', qs: C.map(c => {
       const pool = shuffle(WORLD_CITIES.filter(x => x.country !== c.country && x.cur !== c.cur && x.sight !== c.sight)).slice(0, 3);
       const opts = shuffle([c].concat(pool));
       return { q: '通貨が「' + c.cur + '」で、' + c.sight + 'が ある 都市は?', opts: opts.map(x => x.name), a: opts.indexOf(c), exp: c.name + ' (' + c.country + ') — ' + c.fact };
     }) });
     // 4 科学
-    S.push({ name: '科学の 試練', icon: '🔬', qs: shuffle(MAIN_STORY.science).slice(0, 3).map(([q, o]) => { const opts = shuffle(o); return { q: q, opts: opts, a: opts.indexOf(o[0]), exp: '答え: ' + o[0] }; }) });
+    S.push({ name: '科学の 試練', icon: '🔬', qs: Fresh.take('ms:sci', MAIN_STORY.science, 3, x => x[0]).map(([q, o]) => { const opts = shuffle(o); return { q: q, opts: opts, a: opts.indexOf(o[0]), exp: '答え: ' + o[0] }; }) });
     // 5 推理 (ブランク団の 団員)
-    const G = WorldChase._gang, m = shuffle(G)[0], others = shuffle(G.filter(g => g !== m)).slice(0, 3), opts = shuffle([m].concat(others));
+    const G = WorldChase._gang, m = Fresh.pick('ms:gang', G, g => g.name), others = shuffle(G.filter(g => g !== m)).slice(0, 3), opts = shuffle([m].concat(others));
     S.push({ name: '推理の 試練', icon: '🕵', qs: [{ q: '目撃情報: 「' + TRAIT.hat[m.hat] + '・' + TRAIT.acc[m.acc] + '・' + TRAIT.cape[m.cape] + '」。この 団員は だれ? (世界追跡の 団員ファイルを 思い出そう)', opts: opts.map(g => g.name), a: opts.indexOf(m), exp: m.name + ' — ' + m.who }] });
     return S;
   }
@@ -38187,17 +38330,17 @@ const MainStory = (function () {
   function finalQs() {
     const S = [], Q4 = (q, ans, wrong, exp) => { const opts = shuffle([ans].concat(wrong.slice(0, 3))); return { q: q, opts: opts, a: opts.indexOf(ans), exp: exp || '' }; };
     // 1 日本 (県の 手がかり → 県)
-    if (typeof JP_PREF !== 'undefined') S.push({ name: '日本列島の 試練', icon: '🗾', qs: shuffle(JP_PREF).slice(0, 2).map(p => { const c = pick(p.c); return Q4('「' + c[1].split(p.n.replace(/[都道府県]$/, '')).join('〇〇') + '」で 有名な 都道府県は?', p.n, shuffle(JP_PREF.filter(x => x !== p && x.reg === p.reg).map(x => x.n).concat(shuffle(JP_PREF.filter(x => x !== p)).map(x => x.n))).filter((x, i, a) => a.indexOf(x) === i), p.n + ' (' + p.cap + ')'); }) });
+    if (typeof JP_PREF !== 'undefined') S.push({ name: '日本列島の 試練', icon: '🗾', qs: Fresh.take('ms:pref', JP_PREF, 2, p => p.id).map(p => { const c = pick(p.c); return Q4('「' + c[1].split(p.n.replace(/[都道府県]$/, '')).join('〇〇') + '」で 有名な 都道府県は?', p.n, shuffle(JP_PREF.filter(x => x !== p && x.reg === p.reg).map(x => x.n).concat(shuffle(JP_PREF.filter(x => x !== p)).map(x => x.n))).filter((x, i, a) => a.indexOf(x) === i), p.n + ' (' + p.cap + ')'); }) });
     // 2 歴史
-    if (typeof TT_EVENTS !== 'undefined') S.push({ name: '歴史の 試練', icon: '⏳', qs: shuffle(TT_EVENTS).slice(0, 2).map(e => { const near = TT_ERAS.map((x, i) => i).filter(i => i !== e[1]).sort((a, b) => Math.abs(a - e[1]) - Math.abs(b - e[1])).slice(0, 3).map(i => TT_ERAS[i][0] + '時代'); return Q4('「' + e[2] + '」は 何時代?', TT_ERAS[e[1]][0] + '時代', near, (e[0] < 0 ? '紀元前' + (-e[0]) : e[0]) + '年'); }) });
+    if (typeof TT_EVENTS !== 'undefined') S.push({ name: '歴史の 試練', icon: '⏳', qs: Fresh.take('tt:ev', TT_EVENTS, 2, x => x[2]).map(e => { const near = TT_ERAS.map((x, i) => i).filter(i => i !== e[1]).sort((a, b) => Math.abs(a - e[1]) - Math.abs(b - e[1])).slice(0, 3).map(i => TT_ERAS[i][0] + '時代'); return Q4('「' + e[2] + '」は 何時代?', TT_ERAS[e[1]][0] + '時代', near, (e[0] < 0 ? '紀元前' + (-e[0]) : e[0]) + '年'); }) });
     // 3 暗号
     if (typeof CodeLab !== 'undefined') S.push({ name: '暗号の 試練', icon: '🔐', qs: ['seq2', 'caesar'].map(k => { const P = CodeLab._gen[k](); return { q: P.title + ': ' + P.q.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), opts: P.opts, a: P.ans, exp: P.exp }; }) });
     // 4 ニュース
     if (typeof NewsDetective !== 'undefined') S.push({ name: 'ニュースの 試練', icon: '📰', qs: ['fact', 'cor'].map(k => { const P = NewsDetective._gen[k](); return { q: P.title + ': ' + P.q.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), opts: P.opts, a: P.ans, exp: P.exp }; }) });
     // 5 法律
-    if (typeof KC_QUIZ !== 'undefined') S.push({ name: '法律の 試練', icon: '⚖', qs: shuffle(KC_QUIZ).slice(0, 2).map(r => Q4(r[0], r[1], [r[2], r[3], r[4]], r[5])) });
+    if (typeof KC_QUIZ !== 'undefined') S.push({ name: '法律の 試練', icon: '⚖', qs: Fresh.take('kc', KC_QUIZ, 2, r => r[0]).map(r => Q4(r[0], r[1], [r[2], r[3], r[4]], r[5])) });
     // 6 英語 (準1級 大問1)
-    const E = shuffle(typeof EIKEN_P1_PART1 !== 'undefined' ? EIKEN_P1_PART1 : (typeof EIKEN_G2_PART1 !== 'undefined' ? EIKEN_G2_PART1 : [])).slice(0, 3);
+    const E = Fresh.take('ms:p1', typeof EIKEN_P1_PART1 !== 'undefined' ? EIKEN_P1_PART1 : (typeof EIKEN_G2_PART1 !== 'undefined' ? EIKEN_G2_PART1 : []), 3, x => x.q);
     S.push({ name: '英語の 試練 (準1級)', icon: '🔤', qs: E.map(it => ({ q: it.q, opts: it.options, a: it.answer, exp: it.exp || '' })) });
     return S;
   }
@@ -38308,8 +38451,8 @@ const NewsBox = (function () {
   function start(rev) {
     const W = words(); if (W.length < 2) return;
     // 覚えていない 単語・間違えた 単語を 優先して 最大 10問
-    const D = data(), score = w => { const r = D.w[w.en.toLowerCase()]; return r ? (r[2] ? 2 : 0) : 1; };
-    const qs = shuffle(W).sort((a, b) => score(a) - score(b)).slice(0, 10);
+    const D = data(), R = w => D.w[w.en.toLowerCase()], bad = w => R(w) && !R(w)[2];
+    const qs = Fresh.mix('nb', [[W.filter(bad), .4], [W.filter(w => !R(w)), .4], [W.filter(w => R(w) && !bad(w)), .2]], 10, w => w.en.toLowerCase());
     run = { rev: rev, qs: qs, i: 0, ok: 0, extra: shuffle(pool()).slice(0, 120), all: W };
     ask();
   }

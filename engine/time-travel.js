@@ -83,14 +83,14 @@ const TimeTravel = (function () {
   }
   function startCase(ci) {
     const c = CASES[ci], r = [c.start];
-    while (r.length < c.hops + 1) { const cand = E.map((e, i) => i).filter(i => i <= 11 && !r.includes(i) && Math.abs(i - r[r.length - 1]) >= 2); r.push(pick(cand)); }
+    while (r.length < c.hops + 1) { const cand = E.map((e, i) => i).filter(i => i <= 11 && !r.includes(i) && Math.abs(i - r[r.length - 1]) >= 2); r.push(Fresh.pick('tt:era', cand)); }
     run = { ci: ci, c: c, route: r, i: 0, phase: 'gap', miss: 0, hearts: 3 };
     stage();
   }
   // 時のゆがみ: その時代の もの 4つ + 3つ 以上 後の 時代の もの 1つ
   function gapScene(era) {
-    const own = shuffle(TT_THINGS.filter(x => x[0] === era)).slice(0, 4);
-    const odd = pick(TT_THINGS.filter(x => x[0] >= era + 3));
+    const own = Fresh.take('tt:th', TT_THINGS.filter(x => x[0] === era), 4, x => x[1]);
+    const odd = Fresh.pick('tt:odd', TT_THINGS.filter(x => x[0] >= era + 3), x => x[1]);
     return { items: shuffle(own.concat([odd])), odd: odd };
   }
   function stage() {
@@ -105,7 +105,7 @@ const TimeTravel = (function () {
       r.scene.items.forEach((x, k) => { h += '<button class="tt-item" data-k="' + k + '">' + esc(x[1]) + '</button>'; });
       h += '</div>';
     } else {
-      if (!r.clue) { const nx = r.route[r.i + 1]; r.clue = pick(TT_EVENTS.filter(x => x[1] === nx)); }
+      if (!r.clue) { const nx = r.route[r.i + 1]; r.clue = Fresh.pick('tt:ev', TT_EVENTS.filter(x => x[1] === nx), x => x[2]); }
       h += '<div class="tt-q">💨 クロノが 時空の 穴に 飛びこんだ! 残された メモには こう 書いてある…</div><div class="tt-memo">「次は <b>' + esc(r.clue[2]) + '</b> の 時代だ」</div><div class="tt-q">どの 時代へ 追う? 下の 年表から えらぼう。</div>' + line({ click: true, sel: Object.assign({}, r.wrongEra || {}) });
     }
     h += '<div id="ttFb"></div>';
@@ -169,8 +169,9 @@ const TimeTravel = (function () {
       area().innerHTML = h; bindGo(area()); $('ttOA').onclick = () => { sound('click'); orderStart(); }; return;
     }
     // 5つの 出来事 (年が 重ならない ように)
-    const pool = shuffle(TT_EVENTS), set = [];
+    const pool = Fresh.order('tt:ev', TT_EVENTS, x => x[2]), set = [];
     pool.forEach(x => { if (set.length < 5 && !set.some(y => Math.abs(y[0] - x[0]) < (od.round < 2 ? 40 : 8))) set.push(x); });
+    Fresh.mark('tt:ev', set, x => x[2]);
     od.set = set; od.picked = [];
     draw();
     function draw() {
@@ -202,9 +203,9 @@ const TimeTravel = (function () {
   let eq = null;
   function eraStart() {
     const Q = [];
-    shuffle(TT_EVENTS).slice(0, 4).forEach(x => Q.push({ text: '「' + x[2] + '」が あった 時代は?', era: x[1], note: yr(x[0]) + '・' + x[2] }));
-    shuffle(TT_PEOPLE).slice(0, 3).forEach(x => Q.push({ text: '「' + x[1] + '」(' + x[2] + ') が 活躍した 時代は?', era: x[0], note: x[1] + ' = ' + x[2] }));
-    shuffle(TT_THINGS).slice(0, 3).forEach(x => Q.push({ text: '「' + x[1] + '」が 見られるように なった 時代は?', era: x[0], note: x[1] }));
+    Fresh.take('tt:ev', TT_EVENTS, 4, x => x[2]).forEach(x => Q.push({ text: '「' + x[2] + '」が あった 時代は?', era: x[1], note: yr(x[0]) + '・' + x[2] }));
+    Fresh.take('tt:pp', TT_PEOPLE, 3, x => x[1]).forEach(x => Q.push({ text: '「' + x[1] + '」(' + x[2] + ') が 活躍した 時代は?', era: x[0], note: x[1] + ' = ' + x[2] }));
+    Fresh.take('tt:th', TT_THINGS, 3, x => x[1]).forEach(x => Q.push({ text: '「' + x[1] + '」が 見られるように なった 時代は?', era: x[0], note: x[1] }));
     eq = { list: shuffle(Q), i: 0, ok: 0, miss: [] }; eraQ();
   }
   function eraQ() {

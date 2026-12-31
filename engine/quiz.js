@@ -267,13 +267,8 @@ function startFreeQuiz(catId) {
     if (!cat) return;
     pool = cat.data.map(q => ({ ...q, _cat: cat.label }));
   }
-  // 셔플
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  // 한 세션 = 10문제 (또는 카테고리가 작으면 전체)
-  FreeQuizState.shuffled = pool.slice(0, Math.min(10, pool.length));
+  // 한 세션 = 10문제. 최근에 나온 문제는 뒤로 (engine/fresh.js)
+  FreeQuizState.shuffled = Fresh.take('fq', pool, 10, q => q.q + (q.opts || []).join() + (q.exp || ''));
   showPage('pageFreeQuiz');
   playBGM('quiet');
   renderFreeQuiz();

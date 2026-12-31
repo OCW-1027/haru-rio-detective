@@ -10,13 +10,15 @@
   function near(id, L, k) { const g = X.S(id).gmax; for (let i = g; i <= 6; i++) { const Z = L.filter(o => (o.u || o).g <= i); if (Z.length >= k) return Z; } return L; }
   // ちがう 単元から 1問ずつ。苦手な 型を 先に 入れる
   function take(id, n) {
-    const L = near(id, X.all(id), n), R = X.S(id).rec, bad = o => { const r = R[o.k]; return r && r[3] > r[2] ? 0 : 1; }, Z = shuffle(L).sort((a, b) => bad(a) - bad(b)), us = {}, o = [], half = Math.ceil(n / 2);
-    Z.slice(0, half).concat(shuffle(Z.slice(half))).forEach(q => { if (o.length < n && !us[q.u.id]) { us[q.u.id] = 1; o.push(q); } }); Z.forEach(q => { if (o.length < n && o.indexOf(q) < 0) o.push(q); });
+    const L = Fresh.order('jc:' + id, near(id, X.all(id), n), q => q.k), R = X.S(id).rec, bad = o => { const r = R[o.k]; return r && r[3] > r[2]; }, us = {}, o = [], half = Math.ceil(n / 2);
+    const add = (q, m) => { if (o.length < m && !us[q.u.id]) { us[q.u.id] = 1; o.push(q); } };
+    L.filter(bad).forEach(q => add(q, half)); L.forEach(q => add(q, n)); L.forEach(q => { if (o.length < n && o.indexOf(q) < 0) o.push(q); });
+    Fresh.mark('jc:' + id, o, q => q.k);
     return o.map(q => wrap(X.item(id, q), id, q.k));
   }
   let bad = [];
   function wrap(m, id, k) { const f = m.onAns; m.re = null; m.onAns = ok => { f(ok); if (!ok && !bad.some(b => b[0] === id && b[1] === k)) bad.push([id, k]); }; return m; }
-  function dai(id) { const L = near(id, X.DM(id), 1), d = L[Math.floor(Math.random() * L.length)]; return X.dmItems(id, d).map(m => wrap(m, id, 'dm:' + d.id)); }
+  function dai(id) { const d = Fresh.pick('dm:' + id, near(id, X.DM(id), 1), x => x.id); return X.dmItems(id, d).map(m => wrap(m, id, 'dm:' + d.id)); }
   function make(p) { const P = plan(p); let o = []; ['nm', 'ns', 'nj', 'no'].forEach((id, i) => { if (P[i]) o = o.concat(take(id, P[i])); }); if (P[4]) o = o.concat(dai('nm')); if (P[5]) o = o.concat(dai('ns')); return o; }
   const count = P => P[0] + P[1] + P[2] + P[3], art = (p, mood, z) => PetArt.draw({ sp: (p.kd !== 'mix' && PetArt.SP[p.kd]) || p.sp || PetArt.SP.kd, st: p.st, form: p.st === 4 ? p.form : '', eq: p.st >= 2 ? p.eq : {}, mood: mood }, z || 130);
   const toPet = () => Pack.need('pet', () => Pet.open());

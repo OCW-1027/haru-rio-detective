@@ -35,7 +35,7 @@ const KidsCourt = (function () {
   }
   // ---------- クイズ ----------
   let qz = null;
-  function quizStart() { qz = { list: shuffle(KC_QUIZ).slice(0, 10), i: 0, ok: 0 }; quizQ(); }
+  function quizStart() { qz = { list: Fresh.take('kc', KC_QUIZ, 10, r => r[0]), i: 0, ok: 0 }; quizQ(); }
   function quizQ() {
     top();
     if (qz.i >= qz.list.length) { const d = data(), nb = qz.ok > (d.best || 0); d.best = Math.max(d.best || 0, qz.ok); save(); area().innerHTML = header('📝 法律クイズ 結果', '', 'home') + '<div class="kc-res"><b>' + qz.ok + '</b> / 10' + (nb ? ' 🏆' : '') + '</div><button class="kc-go" id="kcQA">🔁 もう一度</button>'; bindGo(area()); $('kcQA').onclick = () => { sound('click'); quizStart(); }; return; }

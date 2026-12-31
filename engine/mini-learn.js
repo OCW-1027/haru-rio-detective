@@ -68,7 +68,7 @@ const MiniLearn = (function () {
   let wordLv = 'g2';
   function choiceQ(id) {
     if (id === 'pref') {
-      const row = pick(PREF), rev = Math.random() < 0.35;
+      const row = Fresh.pick('ml:pref', PREF, r => r[0]), rev = Math.random() < 0.35;
       if (rev) {   // 県庁所在地 → 都道府県
         const opts = shuffle([row[0]].concat(shuffle(PREF.filter(r => r !== row && r[2] === row[2]).map(r => r[0])).concat(shuffle(PREF.filter(r => r !== row).map(r => r[0]))).filter((x, i, a) => a.indexOf(x) === i).slice(0, 3)));
         return { prompt: '<div class="ml-word">' + esc(row[1]) + '</div><div class="ml-ask">が 県庁所在地の 都道府県は?</div>', opts: opts, ans: opts.indexOf(row[0]), note: row[1] + ' → ' + row[0] };
@@ -80,20 +80,20 @@ const MiniLearn = (function () {
       return { prompt: '<div class="ml-word">' + esc(row[0]) + '</div><div class="ml-ask">の 県庁所在地は? (' + row[2] + '地方)</div>', opts: opts, ans: opts.indexOf(row[1]), note: row[0] + ' → ' + row[1] + (PREF_TRAP[row[0]] && pool.includes(PREF_TRAP[row[0]]) ? ' (' + PREF_TRAP[row[0]] + 'は 県庁所在地ではない)' : '') };
     }
     if (id === 'element') {
-      const e = pick(ELEM), sym = Math.random() < 0.5;
+      const e = Fresh.pick('ml:elem', ELEM, r => r[0]), sym = Math.random() < 0.5;
       const others = shuffle(ELEM.filter(x => x !== e)).slice(0, 3);
       const opts = shuffle([e].concat(others));
       return { prompt: '<div class="ml-word">' + esc(sym ? e[0] : e[1]) + '</div><div class="ml-ask">' + (sym ? 'この 元素記号の 元素は?' : 'の 元素記号は?') + '</div>', opts: opts.map(x => sym ? x[1] : x[0]), ans: opts.indexOf(e), note: e[0] + ' = ' + e[1] };
     }
     if (id === 'word') {
       const list = (typeof Eiken !== 'undefined' && Eiken._wordList) ? Eiken._wordList(wordLv) : [];
-      const w = pick(list), same = list.filter(x => x.pos === w.pos && x.en !== w.en && x.ja !== w.ja);
+      const w = Fresh.pick('ml:w' + wordLv, list, x => x.en), same = list.filter(x => x.pos === w.pos && x.en !== w.en && x.ja !== w.ja);
       const opts = shuffle([w].concat(shuffle(same).slice(0, 3)));
       const ja = Math.random() < 0.3;   // 3割は 日本語 → 英語
       return { prompt: '<div class="ml-word">' + esc(ja ? w.ja : w.en) + '</div><div class="ml-ask">' + (ja ? '英語で 言うと?' : '意味は?') + '</div>', opts: opts.map(o => ja ? o.en : o.ja), ans: opts.indexOf(w), note: w.en + ' = ' + w.ja };
     }
     if (id === 'flag') {
-      const names = FLAGS.names(), n = pick(names);
+      const names = FLAGS.names(), n = Fresh.pick('ml:flag', names);
       const like = FLAGS.like(n).filter(x => FLAGS.has(x));
       const pool = shuffle(like).slice(0, 2);
       while (pool.length < 3) { const x = pick(names); if (x !== n && !pool.includes(x)) pool.push(x); }
@@ -102,7 +102,7 @@ const MiniLearn = (function () {
     }
     // capital
     const K = WORLDMAP.K, codes = Object.keys(K).filter(k => K[k][1]);
-    const c = pick(codes), cap = K[c][1];
+    const c = Fresh.pick('ml:cap', codes), cap = K[c][1];
     const sameReg = shuffle(codes.filter(k => k !== c && K[k][2] === K[c][2]).map(k => K[k][1]));
     const pool = []; if (K[c][3]) pool.push(K[c][3]);
     sameReg.forEach(x => { if (pool.length < 3 && x !== cap && !pool.includes(x)) pool.push(x); });
@@ -163,7 +163,7 @@ const MiniLearn = (function () {
     const st = $('mlStage');
     if (run.id === 'mental') {
       const lv = run.score >= 14 ? 2 : run.score >= 6 ? 1 : 0;
-      run.q = mentalQ(lv);
+      run.q = Fresh.gen(() => mentalQ(lv), q => q.q);
       let h = '<div class="ml-q">' + run.q.q + ' = <span class="ml-in" id="mlIn">?</span></div><div class="ml-pad">';
       ['7', '8', '9', '4', '5', '6', '1', '2', '3', '⌫', '0', 'OK'].forEach(k => { h += '<button class="ml-key' + (k === 'OK' ? ' ok' : k === '⌫' ? ' bs' : '') + '" data-k="' + k + '">' + k + '</button>'; });
       h += '</div><div class="ml-fb" id="mlFb"></div>';

@@ -165,12 +165,13 @@ const WorldChase = (function () {
     // ルート: 東京 → hops 都市。同じ 国は 続けない
     let route;
     for (let tries = 0; tries < 50; tries++) {
-      const pool = shuffle(WORLD_CITIES.filter(c => c.id !== 'tokyo'));
+      const pool = Fresh.order('wc:city', WORLD_CITIES.filter(c => c.id !== 'tokyo'), c => c.id);   // 最近 行った 都市は 後回し
       route = ['tokyo']; const used = { '日本': 1 };
       for (const c of pool) { if (route.length > cs.hops) break; if (!used[c.country]) { route.push(c.id); used[c.country] = 1; } }
       if (route.length === cs.hops + 1) break;
     }
-    const thief = shuffle(GANG)[0];
+    Fresh.mark('wc:city', route.slice(1));
+    const thief = Fresh.pick('wc:gang', GANG, g => g.name);
     // 特徴を 聞ける 都市: 4つの 特徴を ランダムな 順で 配る (都市が 多いときは どこかで 聞けない)
     const keys = shuffle(TK), slots = shuffle([...Array(cs.hops).keys()]).slice(0, 4).sort((a, b) => a - b), traitAt = {};
     slots.forEach((p, i) => { traitAt[p] = keys[i]; });

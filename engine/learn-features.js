@@ -404,8 +404,8 @@ function renderNews() {
 
 function pickNewsQuiz() {
   // 랜덤 헤드라인 선택, 핵심 단어 1개를 빈칸으로
-  const headline = NEWS_HEADLINES[Math.floor(Math.random() * NEWS_HEADLINES.length)];
-  const word = headline.words[Math.floor(Math.random() * headline.words.length)];
+  const headline = Fresh.pick('nh', NEWS_HEADLINES, h => h.en);   // 40本を ひとまわり する まで 同じ 見出しは 出にくい
+  const word = Fresh.pick('nhw', headline.words, w => w.w);
   // 헤드라인 영어 문장에서 해당 단어를 빈칸으로 (대소문자 무시)
   const re = new RegExp('\\b' + word.w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
   const questionHtml = escapeHtml(headline.en).replace(re, '<span class="blank">?</span>');
@@ -458,7 +458,7 @@ function startCompoundChapter(ch) {
   else if (mode === 'advanced') pool = COMPOUND_HARD; // 고급 합성어
   else if (mode === 'meaning') pool = COMPOUND_HARD; // 의미 맞추기
   else pool = COMPOUND_WORDS;
-  CompoundState.shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 10);
+  CompoundState.shuffled = Fresh.take('cw:' + (pool === COMPOUND_HARD ? 'h' : 'b'), pool, 10, x => x.a + x.b);
   showPage('pageCompound');
   playBGM('eng');
   renderCompound();

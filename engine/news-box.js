@@ -89,8 +89,8 @@ const NewsBox = (function () {
   function start(rev) {
     const W = words(); if (W.length < 2) return;
     // 覚えていない 単語・間違えた 単語を 優先して 最大 10問
-    const D = data(), score = w => { const r = D.w[w.en.toLowerCase()]; return r ? (r[2] ? 2 : 0) : 1; };
-    const qs = shuffle(W).sort((a, b) => score(a) - score(b)).slice(0, 10);
+    const D = data(), R = w => D.w[w.en.toLowerCase()], bad = w => R(w) && !R(w)[2];
+    const qs = Fresh.mix('nb', [[W.filter(bad), .4], [W.filter(w => !R(w)), .4], [W.filter(w => R(w) && !bad(w)), .2]], 10, w => w.en.toLowerCase());
     run = { rev: rev, qs: qs, i: 0, ok: 0, extra: shuffle(pool()).slice(0, 120), all: W };
     ask();
   }

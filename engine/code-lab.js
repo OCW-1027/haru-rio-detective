@@ -24,7 +24,7 @@ const CodeLab = (function () {
   // ---------- 生成器 ----------
   const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const KANA = 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん';
-  const KANA_WORDS = ['たんてい', 'ひみつ', 'かいとう', 'たからもの', 'すいり', 'きんこ', 'はんにん', 'とけい', 'やまのうえ', 'みなと', 'さくら', 'しるし', 'つくえ', 'うみのいえ', 'ふたり', 'きつね', 'ひこうき', 'あおいとり', 'ものしり', 'くもり', 'おおきなき', 'ちかみち'];   // 濁点・小さい 字は 使わない (ずらせない ため)
+  const KANA_WORDS = ['たんてい', 'ひみつ', 'かいとう', 'たからもの', 'すいり', 'きんこ', 'はんにん', 'とけい', 'やまのうえ', 'みなと', 'さくら', 'しるし', 'つくえ', 'うみのいえ', 'ふたり', 'きつね', 'ひこうき', 'あおいとり', 'ものしり', 'くもり', 'おおきなき', 'ちかみち', 'さかな', 'ねこのあしあと', 'ふるいとけい', 'しろいふね', 'よるのえき', 'ほしのうみ', 'にわのいけ', 'あかいかさ', 'もりのいえ', 'おにいさん', 'たいよう', 'こうえん', 'ゆきのやま', 'くろいねこ', 'つきのひかり', 'まちあわせ', 'かわのほとり', 'かいてんいす', 'ふゆのよる', 'せんせい', 'やおやさん', 'ひとりのよる', 'まつりのよる'];   // 濁点・小さい 字は 使わない (ずらせない ため)
   const EN_FALLBACK = ['APPLE', 'RIVER', 'SPACE', 'CLOCK', 'BRIDGE', 'SECRET', 'PLANET', 'GARDEN', 'MUSEUM', 'WINDOW', 'ISLAND', 'TICKET', 'CASTLE', 'FOREST', 'SILVER'];
   function enWords(len) {
     let L = [];
@@ -35,7 +35,7 @@ const CodeLab = (function () {
   const shiftEn = (w, k) => w.split('').map(c => ABC[(ABC.indexOf(c) + k + 26) % 26]).join('');
   const shiftKana = (w, k) => w.split('').map(c => { const i = KANA.indexOf(c); return i < 0 ? c : KANA[(i + k + KANA.length) % KANA.length]; }).join('');
   function caesarEn(hard) {
-    const w = pick(enWords()), k = hard ? 1 + rnd(25) : 1 + rnd(4);
+    const w = Fresh.pick('cl:en', enWords()), k = hard ? 1 + rnd(25) : 1 + rnd(4);
     const same = shuffle(enWords(w.length).filter(x => x !== w)).slice(0, 3);
     while (same.length < 3) same.push(shiftEn(w, same.length + 1));
     const opts = shuffle([w].concat(same));
@@ -43,7 +43,7 @@ const CodeLab = (function () {
       exp: '各文字を ' + k + 'つ 前へ もどす: ' + shiftEn(w, k) + ' → ' + w + '。' + (hard ? 'ヒント: 選択肢の 1文字目と 暗号の 1文字目の ずれを 調べ、ほかの 文字でも 同じ ずれか 確かめる。' : ''), digit: k % 10, tool: 'abc' };
   }
   function caesarKana() {
-    const w = pick(KANA_WORDS), k = 1 + rnd(5);
+    const w = Fresh.pick('cl:kana', KANA_WORDS), k = 1 + rnd(5);
     const same = shuffle(KANA_WORDS.filter(x => x !== w && Math.abs(x.length - w.length) <= 1)).slice(0, 3);
     const opts = shuffle([w].concat(same));
     return { kind: 'kana', title: 'ずらし暗号 (ひらがな)', q: '<div class="cl-cipher kana">' + shiftKana(w, k) + '</div><p class="cl-p">五十音 (あいうえお…わをん) を <b>' + k + '文字 後ろ</b>へ ずらして ある。元の ことばは?</p>', opts: opts, ans: opts.indexOf(w), exp: '1文字ずつ ' + k + '文字 前に もどす: ' + shiftKana(w, k) + ' → ' + w + '。「ん」の 次は「あ」に もどる。', digit: k, tool: 'kana' };
@@ -69,7 +69,7 @@ const CodeLab = (function () {
   }
   const MORSE = { A: '・－', B: '－・・・', C: '－・－・', D: '－・・', E: '・', F: '・・－・', G: '－－・', H: '・・・・', I: '・・', J: '・－－－', K: '－・－', L: '・－・・', M: '－－', N: '－・', O: '－－－', P: '・－－・', Q: '－－・－', R: '・－・', S: '・・・', T: '－', U: '・・－', V: '・・・－', W: '・－－', X: '－・・－', Y: '－・－－', Z: '－－・・' };
   function morseQ() {
-    const w = pick(enWords().filter(x => x.length <= 5).concat(['SOS', 'MAP', 'KEY', 'CODE', 'GOLD', 'SAFE', 'BOX', 'SPY', 'CLUE']));
+    const w = Fresh.pick('cl:morse', enWords().filter(x => x.length <= 5).concat(['SOS', 'MAP', 'KEY', 'CODE', 'GOLD', 'SAFE', 'BOX', 'SPY', 'CLUE']));
     const same = shuffle(enWords(w.length).concat(['MAP', 'KEY', 'BOX', 'SPY', 'CODE', 'GOLD', 'SAFE', 'CLUE']).filter(x => x !== w && x.length === w.length)).slice(0, 3);
     while (same.length < 3) same.push(w.split('').reverse().join('') + same.length);
     const opts = shuffle([w].concat(same));
@@ -93,7 +93,7 @@ const CodeLab = (function () {
     }
     return seqQ(false);
   }
-  const KINDS = { caesar: () => caesarEn(false), caesar2: () => caesarEn(true), kana: caesarKana, seq: () => seqQ(false), seq2: () => seqQ(true), morse: morseQ, liar: liarQ };
+  const KINDS = { caesar: () => caesarEn(false), caesar2: () => caesarEn(true), kana: caesarKana, seq: () => Fresh.gen(() => seqQ(false)), seq2: () => Fresh.gen(() => seqQ(true)), morse: morseQ, liar: () => Fresh.gen(liarQ) };
 
   // ---------- 道具 ----------
   function tool(t) {

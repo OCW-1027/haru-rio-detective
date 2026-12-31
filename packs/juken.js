@@ -1781,12 +1781,16 @@ const Juken = (function () {
   function agriList() { const out = []; AG().ch.forEach(c => c.quiz.forEach((q, i) => { if (D().lv === 'all' || q[0].indexOf('【発展】') < 0) out.push({ c: c, i: i, k: c.id + ':' + i }); })); return out; }
   function agriItems(list, tag) { return list.map(o => { const q = o.c.quiz[o.i]; return { q: q[0], opts: q[1], exp: q[2], tag: tag ? o.c.icon + ' ' + o.c.name : '', onAns: ok => mark(o.k, ok, D().agri.rec) }; }); }
   // 出す 順: まちがえて 復習の 日が 来た → まだ 解いて いない → 忘れかけ → 覚えた
-  function rank(list, R) { const now = Date.now(), w = o => { const r = R[o.k]; return !r ? 1 : r[1] <= now ? (r[3] > 0 ? 0 : 2) : 3; }; return shuffle(list).sort((a, b) => w(a) - w(b)); }
+  // まだの 問題 5割・苦手 3割・復習の 日が 来た 問題 2割。直前の セットの 問題は 後回し (engine/fresh.js)
+  function mixq(id, list, R, n, w) {
+    const now = Date.now(), k = o => o.k, due = o => R[o.k] && R[o.k][1] <= now;
+    return Fresh.mix(id, [[list.filter(o => !R[o.k]), .5, w], [list.filter(o => due(o) && R[o.k][3] > 0), .3], [list.filter(o => due(o) && R[o.k][3] === 0), .2], [list.filter(o => R[o.k] && !due(o)), 0]], Math.min(n, list.length), k, Math.min(n, 20));
+  }
   const isDue = (R, k) => { const r = R[k]; return !!r && r[1] <= Date.now(); };
   function agriWeak() {
     const R = D().agri.rec, L = agriList().filter(o => isDue(R, o.k) && R[o.k][3] > 0);
     if (!L.length) return show(head('🔁 苦手 復習 (農林水産業)', '', 'agri') + '<div class="jk-card jk-res"><div class="jk-big">✨</div><p>いま 復習する 問題は ありません。</p></div><button class="jk-primary" data-go="atest">総合テストへ</button>');
-    quiz({ title: '🔁 苦手 復習 (農林水産業)', rv: 1, back: 'agri', items: agriItems(shuffle(L).slice(0, D().n), true), again: agriWeak });
+    quiz({ title: '🔁 苦手 復習 (農林水産業)', rv: 1, back: 'agri', items: agriItems(Fresh.take('jk:ag', L, D().n, o => o.k), true), again: agriWeak });
   }
   // グラフを 読む 問題 (章の グラフから 自動で 作る → 何回でも 新しい)
   function graphItem() {
@@ -1809,18 +1813,18 @@ const Juken = (function () {
     if (!P.length) return graphItem();
     const [a, b, r] = pick(P); return out({ q: '「' + a[0] + '」は 「' + b[0] + '」の およそ 何倍?', opts: numOpts(r, '倍', [r + 1, r * 2, r + 3]), steps: [a[1] + ' ÷ ' + b[1] + ' = ' + t2(a[1] / b[1]) + ' → 約 ' + r + '倍'] });
   }
-  function agriGraph() { setArea('soc'); const items = []; for (let i = 0; i < Math.min(20, D().n); i++) items.push(graphItem()); quiz({ title: '📊 グラフを 読む', back: 'agri', items: items, again: agriGraph }); }
+  function agriGraph() { setArea('soc'); const items = []; for (let i = 0; i < Math.min(20, D().n); i++) items.push(Fresh.gen(graphItem, q => q.q + q.tag)); quiz({ title: '📊 グラフを 読む', back: 'agri', items: items, again: agriGraph }); }
   function agriQuiz(c) {
-    const L = agriList().filter(o => o.c === c), items = agriItems(shuffle(rank(L, D().agri.rec).slice(0, D().n)));
+    const L = agriList().filter(o => o.c === c), items = agriItems(mixq('jk:ag', L, D().agri.rec, D().n));
     quiz({ title: c.icon + ' ' + c.name + ' クイズ', back: 'ach:' + c.id, again: () => agriQuiz(c), items: items, onDone: (ok, n) => { const d = D().agri, p = Math.round(ok / n * 100); if (d.quiz[c.id] == null || p > d.quiz[c.id]) d.quiz[c.id] = p; } });
   }
   function agriTest() {
-    quiz({ title: '📝 農林水産業 総合テスト', back: 'agri', items: agriItems(shuffle(rank(agriList(), D().agri.rec).slice(0, D().n === 999 ? 50 : D().n)), true), again: agriTest });
+    quiz({ title: '📝 農林水産業 総合テスト', back: 'agri', items: agriItems(mixq('jk:ag', agriList(), D().agri.rec, D().n === 999 ? 50 : D().n), true), again: agriTest });
   }
   function agriMap() {
     setArea('soc');
     const A = AG(), d = D().agri;
-    const order = shuffle(A.mapq.map((q, i) => i)).sort((a, b) => ((d.map[a] || [0, 0])[0] - (d.map[a] || [0, 0])[1]) - ((d.map[b] || [0, 0])[0] - (d.map[b] || [0, 0])[1]));
+const mr = i => d.map[i] || [0, 0], ix = A.mapq.map((q, i) => i), order = Fresh.mix('jk:map', [[ix.filter(i => !d.map[i]), .6], [ix.filter(i => mr(i)[1] >= Math.max(1, mr(i)[0])), .3], [ix.filter(i => mr(i)[0] > mr(i)[1]), .1]], 10);
     let n = 0, ok = 0; const N = Math.min(10, order.length);
     const step = () => {
       if (n >= N) {
@@ -1920,31 +1924,28 @@ const Juken = (function () {
   function r4UnitQuiz(id) {
     const hard = /!$/.test(id), uid = id.replace('!', ''), u = RR().U.find(x => x.id === uid);
     let L = u.q.map((q, i) => ({ u: u, i: i, k: u.id + ':' + i })); if (hard) L = L.filter(o => u.q[o.i][0].indexOf('【応用】') === 0);
-    quiz({ title: u.icon + ' ' + u.name + (hard ? ' 応用' : ''), back: 'ru:' + uid, items: r4Items(shuffle(rank(L, D().r4.rec).slice(0, D().n))), again: () => r4UnitQuiz(id) });
+    quiz({ title: u.icon + ' ' + u.name + (hard ? ' 応用' : ''), back: 'ru:' + uid, items: r4Items(mixq('jk:r4', L, D().r4.rec, D().n)), again: () => r4UnitQuiz(id) });
   }
   function r4Daily() {
-    const N = D().n === 999 ? 50 : D().n, now = Date.now(), all = []; RR().U.filter(inRange).forEach(u => u.q.forEach((q, i) => all.push({ u: u, i: i, k: u.id + ':' + i })));
+    const N = D().n === 999 ? 50 : D().n, all = []; RR().U.filter(inRange).forEach(u => u.q.forEach((q, i) => all.push({ u: u, i: i, k: u.id + ':' + i })));
     const st = fieldStat(), fv = f => { const s = st[f]; return s[0] + s[1] ? s[0] / (s[0] + s[1]) : 0.5; };
-    const due = shuffle(all.filter(o => { const r = rec(o.k); return r && r[1] <= now && r[3] > 0; }));
-    const fresh = shuffle(all.filter(o => !rec(o.k))).sort((a, b) => fv(a.u.f) - fv(b.u.f));
-    const old = shuffle(all.filter(o => { const r = rec(o.k); return r && r[1] <= now && r[3] === 0; }));
-    const sel = due.slice(0, N / 2).concat(old.slice(0, Math.round(N / 5))); [fresh, due, old, shuffle(all)].forEach(L => L.forEach(o => { if (sel.length < N && sel.indexOf(o) < 0) sel.push(o); }));
-    quiz({ title: '📅 今日の ' + sel.length + '問', back: 'r4', items: r4Items(shuffle(sel)), again: r4Daily });
+    const sel = mixq('jk:r4', all, D().r4.rec, N, o => fv(o.u.f));   // 正答率の 低い 分野の 新しい 問題を 出やすく
+    quiz({ title: '📅 今日の ' + sel.length + '問', back: 'r4', items: r4Items(sel), again: r4Daily });
   }
   // 4教科の ごちゃまぜ 復習: 理科 + 社会 で、復習の 日が 来た 問題 (まちがえた もの 優先)
   function mixList() {
-    const A = agriList().filter(o => isDue(D().agri.rec, o.k)).map(o => ({ a: o, ng: D().agri.rec[o.k][3] })), B = [];
-    RR().U.forEach(u => u.q.forEach((q, i) => { const k = u.id + ':' + i, r = rec(k); if (r && r[1] <= Date.now()) B.push({ r: { u: u, i: i, k: k }, ng: r[3] }); }));
-    return shuffle(A.concat(B, EXTRA._mix ? EXTRA._mix() : [])).sort((x, y) => (y.ng > 0) - (x.ng > 0));
+    const A = agriList().filter(o => isDue(D().agri.rec, o.k)).map(o => ({ a: o, k: 'a' + o.k, ng: D().agri.rec[o.k][3] })), B = [];
+    RR().U.forEach(u => u.q.forEach((q, i) => { const k = u.id + ':' + i, r = rec(k); if (r && r[1] <= Date.now()) B.push({ r: { u: u, i: i, k: k }, k: k, ng: r[3] }); }));
+    return A.concat(B, EXTRA._mix ? EXTRA._mix() : []);
   }
   function mixReview() {
     setArea(''); const L = mixList();
     if (!L.length) return show(head('🔁 きょうの 復習', '', 'home') + '<div class="jk-card jk-res"><div class="jk-big">✨</div><p>いま 復習する 問題は ありません。<br>解いた 問題は、1日後 → 3日後 → 7日後 → 14日後 に ここへ もどって きます。まちがえた 問題は すぐに 出ます。</p></div><button class="jk-primary" data-go="rday">理科の 今日の 問題へ</button><button class="jk-secondary" data-go="atest">社会の 総合テストへ</button>');
-    quiz({ title: '🔁 きょうの 復習', rv: 1, back: 'home', items: L.slice(0, D().n === 999 ? 50 : D().n).map(o => o.x ? o.x() : o.a ? agriItems([o.a], true)[0] : r4Items([o.r])[0]), again: mixReview });
+    quiz({ title: '🔁 きょうの 復習', rv: 1, back: 'home', items: Fresh.mix('jk:mix', [[L.filter(o => o.ng > 0), .6], [L.filter(o => !o.ng), .4]], D().n === 999 ? 50 : D().n, o => o.k).map(o => o.x ? o.x() : o.a ? agriItems([o.a], true)[0] : r4Items([o.r])[0]), again: mixReview });
   }
   function r4Weak() {
     const keys = dueKeys(); if (!keys.length) { show(head('🔁 苦手 復習', '', 'r4') + '<div class="jk-card jk-res"><div class="jk-big">✨</div><p>いま 復習する 問題は ありません。<br>まちがえた 問題は 1日後・3日後・7日後に ここに 出てきます。</p></div><button class="jk-primary" data-go="rday">今日の 10問へ</button>'); return; }
-    const U = RR().U, list = shuffle(keys).slice(0, D().n === 999 ? 50 : D().n).map(k => { const [id, i] = k.split(':'); return { u: U.find(x => x.id === id), i: +i }; });
+    const U = RR().U, list = Fresh.take('jk:r4', keys, D().n === 999 ? 50 : D().n).map(k => { const [id, i] = k.split(':'); return { u: U.find(x => x.id === id), i: +i }; });
     quiz({ title: '🔁 苦手 復習', rv: 1, back: 'r4', items: r4Items(list), again: r4Weak });
   }
   function r4Tips() {
@@ -2043,7 +2044,7 @@ const Juken = (function () {
   };
   if (typeof R56_GEN !== 'undefined') Object.assign(GEN, R56_GEN);
   function genItem(id) {
-    const g = GEN[id], p = g.make();
+    const g = GEN[id], p = Fresh.gen(g.make);
     const opts = p.opts || numOpts(p.a, p.u, p.c);
     return { q: p.q, opts: opts, svg: p.svg, steps: p.steps, tag: '🧮 ' + g.name, onAns: ok => { const r = D().r4.gen[id] || [0, 0]; r[ok ? 0 : 1]++; D().r4.gen[id] = r; } };
   }
@@ -2053,7 +2054,7 @@ const Juken = (function () {
     quiz({ title: '🧮 ' + GEN[id].name + ' 計算 れんしゅう', back: u ? 'ru:' + u.id : 'r4', items: items, again: () => r4Gen(id) });
   }
   function r4Chal() {
-    const has = g => RR().U.some(u => u.gen === g && inRange(u)), ids = shuffle(Object.keys(GEN).filter(has)), items = []; for (let i = 0; i < 10; i++) items.push(genItem(ids[i % ids.length]));
+    const has = g => RR().U.some(u => u.gen === g && inRange(u)), ids = Fresh.take('jk:gen', Object.keys(GEN).filter(has), 10), items = []; for (let i = 0; i < 10; i++) items.push(genItem(ids[i % ids.length]));
     quiz({ title: '⏱ TZ チャレンジ', back: 'r4', sec: 60, items: shuffle(items), again: r4Chal,
       onDone: ok => { const s = ok * 10; if (s > (D().r4.chal || 0)) D().r4.chal = s; },
       resNote: ok => ok * 10 + '点 (最高 ' + Math.max(ok * 10, D().r4.chal || 0) + '点)。計算は 型を 覚えれば 速く なる!' });
@@ -2100,7 +2101,7 @@ const Juken = (function () {
   try { const pg = page(); if (pg) new MutationObserver(() => { if (!pg.classList.contains('active')) stop(); }).observe(pg, { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
   return { open: open, stop: stop, stats: stats, go: go, _gen: GEN, _last: () => QZ && QZ.cfg.items[QZ.i], _due: () => mixList().length, _items: () => ({ agri: AG(), r4: RR() }),
     // juken-plus.js 用
-    api: { D: D, save: save, snd: snd, esc: esc, pick: pick, rnd: rnd, shuffle: shuffle, show: show, head: head, setArea: setArea, bind: bind, quiz: quiz, go: go, nSeg: nSeg, bindN: bindN, numOpts: numOpts, mark: mark, fig: fig, figWrap: figWrap, tableFig: tableFig, talk: talk, sayBtn: sayBtn, EXTRA: EXTRA, LIST: LIST, SUBJ: SUBJ, EXT: EXT, WHY: WHY, page: page, $: $, rank: rank, whyHtml: whyHtml, bindWhy: bindWhy, tally: tally } };
+    api: { D: D, save: save, snd: snd, esc: esc, pick: pick, rnd: rnd, shuffle: shuffle, show: show, head: head, setArea: setArea, bind: bind, quiz: quiz, go: go, nSeg: nSeg, bindN: bindN, numOpts: numOpts, mark: mark, fig: fig, figWrap: figWrap, tableFig: tableFig, talk: talk, sayBtn: sayBtn, EXTRA: EXTRA, LIST: LIST, SUBJ: SUBJ, EXT: EXT, WHY: WHY, page: page, $: $, mixq: mixq, whyHtml: whyHtml, bindWhy: bindWhy, tally: tally } };
 })();
 
 ;
@@ -3582,7 +3583,7 @@ const NKJ = { F: KOKUGO.F, U: [] }, NKO = { F: SHAKAI.F, U: [] };
  *   保存: State.v2.juken.c[コース] = { rec: {'単元:型か番号': [box, due, ok, ng]}, g, gmax, diag: {t, u: {単元: [ok, ng]}}, chal, rd: {読解id: 最高%} }
  */
 (function () {
-  const A = Juken.api, { D, save, snd, esc, rnd, shuffle, show, head, setArea, quiz, go, nSeg, bindN, mark, fig, sayBtn, EXTRA, LIST, SUBJ, WHY, page, $, rank } = A;
+  const A = Juken.api, { D, save, snd, esc, rnd, shuffle, show, head, setArea, quiz, go, nSeg, bindN, mark, fig, sayBtn, EXTRA, LIST, SUBJ, WHY, page, $, mixq } = A;
   const C = {
     ms: { subj: 'math', icon: '🧮', name: '中学受験 算数', data: () => (typeof SANSU !== 'undefined' ? SANSU : { F: {}, U: [] }), cat: 'math', col: '#2a6a9a', gen: 1 },
     so: { subj: 'soc', icon: '🏛️', name: '中学受験 社会', data: () => (typeof SHAKAI !== 'undefined' ? SHAKAI : { F: {}, U: [] }), cat: 'soc', col: '#b0602a' },
@@ -3611,13 +3612,13 @@ const NKJ = { F: KOKUGO.F, U: [] }, NKO = { F: SHAKAI.F, U: [] };
   function item(id, o, tag) {
     const c = C[id], u = o.u, T = u.icon + ' ' + u.name;
     if (!c.gen) { const q = u.q[o.i]; return { q: q[0], opts: q[1], exp: q[2], tag: tag === false ? '' : T, cat: c.cat, onAns: ok => { mark(o.k, ok, S(id).rec); hard(id, ok); } }; }
-    const t = u.t[o.i], m = t[1](), w = (m.w || []).filter(x => x[0] !== m.a && x[0] >= 0);
+    const t = u.t[o.i], m = Fresh.gen(t[1]), w = (m.w || []).filter(x => x[0] !== m.a && x[0] >= 0);
     return { q: m.q, opts: m.opts || opts4(m.a, m.u, w), num: m.opts ? null : m.a, unit: m.u, svg: m.svg, steps: m.s, diag: w, tag: T + ' ・ ' + t[0], cat: c.cat, re: () => item(id, o), onAns: ok => { mark(o.k, ok, S(id).rec); hard(id, ok); } };
   }
   const stat = (id, u) => { let ok = 0, ng = 0, mas = 0; const R = S(id).rec, K = keys(id, u); K.forEach(k => { const r = R[u.id + ':' + k]; if (r) { ok += r[2]; ng += r[3]; if (r[0] >= 3) mas++; } }); return { ok: ok, ng: ng, mas: mas, tot: K.length }; };
   const inR = (id, u) => u.g <= S(id).gmax;
   const due = id => { const R = S(id).rec, now = Date.now(); return all(id).filter(o => { const r = R[o.k]; return r && r[1] <= now && r[3] > 0 && r[0] < 3; }); };
-  EXTRA._mix = () => { const o = [], now = Date.now(); Object.keys(C).forEach(id => { const R = S(id).rec; all(id).forEach(x => { const r = R[x.k]; if (r && r[1] <= now) o.push({ x: () => item(id, x), ng: r[3] }); }); }); return o; };
+  EXTRA._mix = () => { const o = [], now = Date.now(); Object.keys(C).forEach(id => { const R = S(id).rec; all(id).forEach(x => { const r = R[x.k]; if (r && r[1] <= now) o.push({ x: () => item(id, x), k: id + x.k, ng: r[3] }); }); }); return o; };
 
   // ───── コースの 入口 ─────
   function chart(id) {
@@ -3657,27 +3658,27 @@ const NKJ = { F: KOKUGO.F, U: [] }, NKO = { F: SHAKAI.F, U: [] };
     if (id === 'jk') h += '<button class="jk-secondary" id="jkLab">🧪 実験室で 自分の 手で 確かめる</button>';
     show(h, r => { bindN(r); const b = $('jkLab'); if (b) b.onclick = () => { snd('click'); Pack.need(['lab'], () => SciLab.openExp(u.id)); }; });
   }
+  // 型を 1まわりずつ シャッフルして n こ (同じ 型が 続かない)
+  function cyc(L, n) { const o = []; while (L.length && o.length < n) { const Z = shuffle(L); if (L.length > 1 && o.length && Z[0] === o[o.length - 1]) Z.push(Z.shift()); Z.forEach(x => { if (o.length < n) o.push(x); }); } return o; }
   function unitQ(a) {
     const [id, uid, k] = a.split('.'), u = uOf(id, uid), c = C[id]; let L = all(id, x => x === u), n = num(); if (k) L = L.filter(o => o.i === k);
-    const it = []; if (c.gen) { const Z = shuffle(rank(L, S(id).rec)); for (let i = 0; i < n; i++) it.push(item(id, Z[i % Z.length])); } else shuffle(rank(L, S(id).rec).slice(0, n)).forEach(o => it.push(item(id, o, false)));
-    quiz({ title: u.icon + ' ' + u.name, back: 'cu:' + id + '.' + uid, items: c.gen && !k ? shuffle(it) : it, again: () => unitQ(a) });
+    const it = []; if (c.gen) cyc(L, n).forEach(o => it.push(item(id, o))); else mixq('jc:' + id, L, S(id).rec, n).forEach(o => it.push(item(id, o, false)));
+    quiz({ title: u.icon + ' ' + u.name, back: 'cu:' + id + '.' + uid, items: it, again: () => unitQ(a) });
   }
   function daily(id) {
-    const n = num(), R = S(id).rec, now = Date.now(), L = all(id, u => inR(id, u)), acc = f => { let ok = 0, ng = 0; UU(id).forEach(u => { if (u.f === f) { const s = stat(id, u); ok += s.ok; ng += s.ng; } }); return ok + ng ? ok / (ok + ng) : 0.5; }, ac = {}; Object.keys(C[id].data().F).forEach(f => ac[f] = acc(f));
-    const bad = shuffle(L.filter(o => R[o.k] && R[o.k][3] > 0 && R[o.k][1] <= now)), fresh = shuffle(L.filter(o => !R[o.k])).sort((a, b) => ac[a.u.f] - ac[b.u.f]), old = shuffle(L.filter(o => R[o.k] && R[o.k][3] === 0 && R[o.k][1] <= now)), sel = bad.slice(0, Math.ceil(n * 0.5));
-    [fresh.slice(0, Math.ceil(n * 0.6)), old, bad, fresh, shuffle(L)].forEach(M => M.forEach(o => { if (sel.length < n && sel.indexOf(o) < 0) sel.push(o); }));
-    if (C[id].gen) while (sel.length < n && L.length) sel.push(L[rnd(L.length)]);
-    quiz({ title: '📅 今日の ' + sel.length + '問', back: 'c:' + id, items: shuffle(sel).map(o => item(id, o)), again: () => daily(id) });
+    const n = num(), L = all(id, u => inR(id, u)), acc = f => { let ok = 0, ng = 0; UU(id).forEach(u => { if (u.f === f) { const s = stat(id, u); ok += s.ok; ng += s.ng; } }); return ok + ng ? ok / (ok + ng) : 0.5; }, ac = {}; Object.keys(C[id].data().F).forEach(f => ac[f] = acc(f));
+    const sel = mixq('jc:' + id, L, S(id).rec, n, o => ac[o.u.f]); if (C[id].gen) sel.push(...cyc(L, n - sel.length));
+    quiz({ title: '📅 今日の ' + sel.length + '問', back: 'c:' + id, items: sel.map(o => item(id, o)), again: () => daily(id) });
   }
   function weak(id) {
-    const L = shuffle(due(id)).slice(0, num());
+    const L = Fresh.take('jc:' + id, due(id), num(), o => o.k);
     if (!L.length) return show(head('🔁 苦手 復習', '', 'c:' + id) + '<div class="jk-card jk-res"><div class="jk-big">✨</div><p>いま 復習する ものは ありません。<br>まちがえた 問題は 1日後・3日後・7日後に もどって きます。</p></div><button class="jk-primary" data-go="cday:' + id + '">今日の 問題へ</button>');
     quiz({ title: '🔁 苦手 復習', rv: 1, back: 'c:' + id, items: L.map(o => item(id, o)), again: () => weak(id) });
   }
   // 実力しんだん: はんいの 全単元から 出して、低い 単元を 見つける
   function diag(id) {
     const s = S(id), L = UU(id).filter(u => inR(id, u)), per = L.length > 18 ? 1 : 2, res = {}, it = [];
-    L.forEach(u => shuffle(all(id, x => x === u)).slice(0, per).forEach(o => { const m = item(id, o), f = m.onAns; m.re = null; m.onAns = ok => { f(ok); const r = res[u.id] || (res[u.id] = [0, 0]); r[ok ? 0 : 1]++; }; it.push(m); }));
+    L.forEach(u => Fresh.take('jc:' + id, all(id, x => x === u), per, o => o.k).forEach(o => { const m = item(id, o), f = m.onAns; m.re = null; m.onAns = ok => { f(ok); const r = res[u.id] || (res[u.id] = [0, 0]); r[ok ? 0 : 1]++; }; it.push(m); }));
     const run = () => quiz({ title: '🩺 実力しんだん', back: 'c:' + id, items: shuffle(it), again: () => diag(id), onDone: () => { s.diag = { t: Date.now(), u: res }; save(); setTimeout(() => go('cres:' + id), 0); } });
     show(head('🩺 実力しんだん', C[id].name, 'c:' + id) + '<div class="jk-card jk-intro"><p>はんい (' + (s.gmax === 4 ? '4年' : s.gmax + '年まで') + ') の ' + L.length + '単元から 合わせて <b>' + it.length + '問</b>。時間の 目安は ' + Math.ceil(it.length * (C[id].gen ? 1.5 : 0.4)) + '分。</p><p>終わると、弱い 単元が 順番に 出て、そのまま 練習できます。分からない ときは 考えこまずに 答えて だいじょうぶ。</p></div><button class="jk-primary" id="jkGo">はじめる</button>' + (s.diag ? '<button class="jk-secondary" data-go="cres:' + id + '">前回の 結果を 見る</button>' : ''), () => { $('jkGo').onclick = () => { snd('click'); run(); }; });
   }
@@ -3687,7 +3688,7 @@ const NKJ = { F: KOKUGO.F, U: [] }, NKO = { F: SHAKAI.F, U: [] };
     show(head('🩺 しんだんの 結果', new Date(s.t).toLocaleDateString('ja-JP'), 'c:' + id) + '<div class="jk-card jk-res"><p><b>' + n + '問中 ' + ok + '問 正解</b></p></div>' + (bad.length ? '<div class="jk-fh">ここを 練習しよう</div><div class="jk-list">' + bad.map(x => '<button class="jk-row" data-go="cu:' + id + '.' + x.u.id + '"><span>' + x.u.icon + '</span><span><b>' + x.u.name + '</b><small>⭕ ' + x.r[0] + ' ・ ❌ ' + x.r[1] + '</small></span><i>›</i></button>').join('') + '</div>' : '') + (good.length ? '<div class="jk-fh">できて いる 単元</div><p class="jk-note">' + good.map(x => x.u.icon + x.u.name).join('・') + '</p>' : '') + '<button class="jk-secondary" data-go="cdiag:' + id + '">もう一度 しんだん</button>');
   }
   function chal(id) {
-    const s = S(id), L = shuffle(all(id, u => inR(id, u))), it = []; for (let i = 0; i < 10; i++) { const m = item(id, L[i % L.length]); m.re = null; it.push(m); }
+    const s = S(id), L = Fresh.take('jc:' + id, all(id, u => inR(id, u)), 10, o => o.k), it = []; for (let i = 0; i < 10; i++) { const m = item(id, L[i % L.length]); m.re = null; it.push(m); }
     quiz({ title: '⏱ TZ チャレンジ', back: 'c:' + id, sec: 90, items: it, again: () => chal(id), onDone: ok => { if (ok * 10 > (s.chal || 0)) s.chal = ok * 10; }, resNote: ok => ok * 10 + '点 (最高 ' + Math.max(ok * 10, s.chal || 0) + '点)' });
   }
 
@@ -3695,7 +3696,7 @@ const NKJ = { F: KOKUGO.F, U: [] }, NKO = { F: SHAKAI.F, U: [] };
   const DM = id => (typeof DAIMON !== 'undefined' && (C[id].nk ? (DAIMON[{ nm: 'ms', ns: 'jk' }[id]] || []).filter(d => d.nk) : DAIMON[id])) || [], tbl = t => (t ? '<div class="jk-tw"><table class="jk-tbl">' + t.map((r, i) => '<tr>' + r.map((x, j) => (i === 0 || j === 0 ? '<th>' : '<td>') + esc(x) + (i === 0 || j === 0 ? '</th>' : '</td>')).join('') + '</tr>').join('') + '</table></div>' : '');
   const stemHtml = m => '<div class="jk-ft">📄 場面</div><p>' + esc(m.stem).replace(/\n/g, '<br>') + '</p>' + tbl(m.tbl) + (m.svg || '');
   function dmItems(id, d) {
-    const m = d.make(), st = stemHtml(m);
+    const m = Fresh.gen(d.make, x => x.stem), st = stemHtml(m);
     return m.parts.map((p, i) => ({ q: p.q, opts: p.opts || opts4(p.a, p.u, p.w), num: p.opts ? null : p.a, unit: p.u, steps: p.s, diag: p.w || [], stem: st, stemT: i ? '' : m.stem + ' ', tag: d.icon + ' ' + d.name, cat: C[id].cat, d: d, onAns: ok => { mark('dm:' + d.id + ':' + i, ok, S(id).rec); if (ok) try { Coin.hard('dm'); if (C[id].nk) Coin.hard(C[id].nk); } catch (e) {} } }));
   }
   const dmStat = (id, d) => { const R = S(id).rec; let ok = 0, n = 0; for (let i = 0; i < 4; i++) { const r = R['dm:' + d.id + ':' + i]; if (r) { ok += r[2]; n += r[2] + r[3]; } } return n ? Math.round(ok / n * 100) : null; };
@@ -3704,7 +3705,7 @@ const NKJ = { F: KOKUGO.F, U: [] }, NKO = { F: SHAKAI.F, U: [] };
     const F = C[id].data().F, L = DM(id); let h = head('📚 大問に ちょうせん', C[id].name, 'c:' + id) + '<button class="jk-primary" data-go="dmq:' + id + '.*">🎲 おまかせで 3題</button>';
     Object.keys(F).forEach(f => { const G = L.filter(d => d.f === f); if (G.length) h += '<div class="jk-fh" style="color:' + F[f][2] + '">' + F[f][0] + ' ' + F[f][1] + '</div><div class="jk-list">' + G.map(d => { const p = dmStat(id, d); return '<button class="jk-row" data-go="dmq:' + id + '.' + d.id + '"><span>' + d.icon + '</span><span><b>' + d.name + '</b><small>' + d.g + '年〜 · ' + (p == null ? 'まだ' : '正答 ' + p + '%') + '</small></span><i>›</i></button>'; }).join('') + '</div>'; }); show(h, bindN);
   }
-  function dmQuiz(a) { const [id, k] = a.split('.'), L = DM(id), P = k === '*' ? shuffle(L).sort((x, y) => (dmStat(id, x) == null ? 50 : dmStat(id, x)) - (dmStat(id, y) == null ? 50 : dmStat(id, y))).slice(0, 3) : [L.find(d => d.id === k) || L[0]]; let it = []; P.forEach(d => { it = it.concat(dmItems(id, d)); }); quiz({ title: P.length > 1 ? '📚 大問 3題' : P[0].icon + ' ' + P[0].name, back: 'dm:' + id, items: it, again: () => dmQuiz(a) }); }
+  function dmQuiz(a) { const [id, k] = a.split('.'), L = DM(id), low = d => { const p = dmStat(id, d); return p != null && p < 70; }, P = k === '*' ? Fresh.mix('dm:' + id, [[L.filter(low), .34], [L.filter(d => !low(d)), .67]], 3, d => d.id) : [L.find(d => d.id === k) || L[0]]; let it = []; P.forEach(d => { it = it.concat(dmItems(id, d)); }); quiz({ title: P.length > 1 ? '📚 大問 3題' : P[0].icon + ' ' + P[0].name, back: 'dm:' + id, items: it, again: () => dmQuiz(a) }); }
 
   // ───── 実戦 もぎテスト: 紙の テストと 同じ (全部 見える・時間を はかる・答えは 最後) ─────
   let mt = 0; const MIN = id => ({ ms: 40, nm: 50, ns: 40 }[id] || 30);
@@ -3715,7 +3716,7 @@ const NKJ = { F: KOKUGO.F, U: [] }, NKO = { F: SHAKAI.F, U: [] };
   const nGrade = id => '<div class="jk-card"><div class="jk-ft">出る はんい</div><div class="jk-seg">' + [4, 5, 6].filter(g => UU(id).some(u => u.g === g)).map(g => '<button data-gm="' + g + '" class="' + (S(id).gmax === g ? 'on' : '') + '">' + (g === 4 ? '4年' : g + '年まで') + '</button>').join('') + '</div></div>';
   const bindGrade = (r, id) => r.querySelectorAll('[data-gm]').forEach(b => b.onclick = () => { snd('click'); S(id).gmax = +b.dataset.gm; save(); r.querySelectorAll('[data-gm]').forEach(x => x.classList.toggle('on', x === b)); });
   function mockMake(id) {
-    const g = S(id).gmax, near = L => { for (let k = g; k <= 6; k++) { const Z = L.filter(d => d.g <= k); if (Z.length) return Z; } return L; }, G = []; if (isM(id)) { const L = shuffle(all(id, u => u.g <= g)), us = {}, P = []; L.forEach(o => { if (P.length < 10 && !us[o.u.id]) { us[o.u.id] = 1; P.push(o); } }); G.push({ t: '小問', it: P.map(o => item(id, o)), pt: 5 }); let Z = near(DM(id)); for (let k = g; Z.length < 3 && k <= 6; k++) Z = DM(id).filter(d => d.g <= k); shuffle(Z).slice(0, 3).forEach(d => G.push({ t: d.icon + ' ' + d.name, it: dmItems(id, d) })); } else Object.keys(C[id].data().F).forEach(f => { const d = shuffle(near(DM(id).filter(x => x.f === f)))[0]; if (d) G.push({ t: d.icon + ' ' + d.name, it: dmItems(id, d) }); });
+    const g = S(id).gmax, near = L => { for (let k = g; k <= 6; k++) { const Z = L.filter(d => d.g <= k); if (Z.length) return Z; } return L; }, G = []; if (isM(id)) { const L = Fresh.order('jc:' + id, all(id, u => u.g <= g), o => o.k), us = {}, P = []; L.forEach(o => { if (P.length < 10 && !us[o.u.id]) { us[o.u.id] = 1; P.push(o); } }); Fresh.mark('jc:' + id, P, o => o.k); G.push({ t: '小問', it: P.map(o => item(id, o)), pt: 5 }); let Z = near(DM(id)); for (let k = g; Z.length < 3 && k <= 6; k++) Z = DM(id).filter(d => d.g <= k); Fresh.take('dm:' + id, Z, 3, d => d.id).forEach(d => G.push({ t: d.icon + ' ' + d.name, it: dmItems(id, d) })); } else Object.keys(C[id].data().F).forEach(f => { const d = Fresh.pick('dm:' + id, near(DM(id).filter(x => x.f === f)), x => x.id); if (d) G.push({ t: d.icon + ' ' + d.name, it: dmItems(id, d) }); });
     // 配点: 合計 ちょうど 100点
     const big = G.filter(x => !x.pt), n = big.reduce((a, x) => a + x.it.length, 0), rest = isM(id) ? 50 : 100, base = Math.floor(rest / n); let ex = rest - base * n; big.slice().reverse().forEach(x => x.it.slice().reverse().forEach(q => { q.pt = base + (ex > 0 ? 1 : 0); if (ex > 0) ex--; })); G.forEach(x => { if (x.pt) x.it.forEach(q => { q.pt = x.pt; }); }); return G;
   }
@@ -3770,7 +3771,7 @@ const NKJ = { F: KOKUGO.F, U: [] }, NKO = { F: SHAKAI.F, U: [] };
   }
   function careful() {
     setArea('jp'); const G = KOKUGO.C, s = S('kk'), it = []; let run = 0; const n = Math.min(20, num()), ks = shuffle(Object.keys(G));
-    for (let i = 0; i < n; i++) { const m = G[ks[i % ks.length]](), f = ks[i % ks.length]; it.push({ q: m.q, opts: m.opts, svg: m.svg, exp: m.exp, diag: null, tag: '👀 うっかり チェック', cat: 'jp', re: () => { const x = G[f](); return { q: x.q, opts: x.opts, svg: x.svg, exp: x.exp, tag: '👀 うっかり チェック', cat: 'jp' }; }, onAns: ok => { run = ok ? run + 1 : 0; if (run > (s.kc || 0)) s.kc = run; } }); }
+    for (let i = 0; i < n; i++) { const m = Fresh.gen(G[ks[i % ks.length]]), f = ks[i % ks.length]; it.push({ q: m.q, opts: m.opts, svg: m.svg, exp: m.exp, diag: null, tag: '👀 うっかり チェック', cat: 'jp', re: () => { const x = Fresh.gen(G[f]); return { q: x.q, opts: x.opts, svg: x.svg, exp: x.exp, tag: '👀 うっかり チェック', cat: 'jp' }; }, onAns: ok => { run = ok ? run + 1 : 0; if (run > (s.kc || 0)) s.kc = run; } }); }
     quiz({ title: '👀 うっかり チェック', rv: 1, back: 'c:kk', items: it, again: careful, resNote: ok => '最高 ' + (s.kc || 0) + '問 連続。まちがえた ときは「問題文の どの ことばを 見のがしたか」を 声に 出して 言おう。' });
   }
   function yList() {
@@ -3846,13 +3847,15 @@ const NKJ = { F: KOKUGO.F, U: [] }, NKO = { F: SHAKAI.F, U: [] };
   function near(id, L, k) { const g = X.S(id).gmax; for (let i = g; i <= 6; i++) { const Z = L.filter(o => (o.u || o).g <= i); if (Z.length >= k) return Z; } return L; }
   // ちがう 単元から 1問ずつ。苦手な 型を 先に 入れる
   function take(id, n) {
-    const L = near(id, X.all(id), n), R = X.S(id).rec, bad = o => { const r = R[o.k]; return r && r[3] > r[2] ? 0 : 1; }, Z = shuffle(L).sort((a, b) => bad(a) - bad(b)), us = {}, o = [], half = Math.ceil(n / 2);
-    Z.slice(0, half).concat(shuffle(Z.slice(half))).forEach(q => { if (o.length < n && !us[q.u.id]) { us[q.u.id] = 1; o.push(q); } }); Z.forEach(q => { if (o.length < n && o.indexOf(q) < 0) o.push(q); });
+    const L = Fresh.order('jc:' + id, near(id, X.all(id), n), q => q.k), R = X.S(id).rec, bad = o => { const r = R[o.k]; return r && r[3] > r[2]; }, us = {}, o = [], half = Math.ceil(n / 2);
+    const add = (q, m) => { if (o.length < m && !us[q.u.id]) { us[q.u.id] = 1; o.push(q); } };
+    L.filter(bad).forEach(q => add(q, half)); L.forEach(q => add(q, n)); L.forEach(q => { if (o.length < n && o.indexOf(q) < 0) o.push(q); });
+    Fresh.mark('jc:' + id, o, q => q.k);
     return o.map(q => wrap(X.item(id, q), id, q.k));
   }
   let bad = [];
   function wrap(m, id, k) { const f = m.onAns; m.re = null; m.onAns = ok => { f(ok); if (!ok && !bad.some(b => b[0] === id && b[1] === k)) bad.push([id, k]); }; return m; }
-  function dai(id) { const L = near(id, X.DM(id), 1), d = L[Math.floor(Math.random() * L.length)]; return X.dmItems(id, d).map(m => wrap(m, id, 'dm:' + d.id)); }
+  function dai(id) { const d = Fresh.pick('dm:' + id, near(id, X.DM(id), 1), x => x.id); return X.dmItems(id, d).map(m => wrap(m, id, 'dm:' + d.id)); }
   function make(p) { const P = plan(p); let o = []; ['nm', 'ns', 'nj', 'no'].forEach((id, i) => { if (P[i]) o = o.concat(take(id, P[i])); }); if (P[4]) o = o.concat(dai('nm')); if (P[5]) o = o.concat(dai('ns')); return o; }
   const count = P => P[0] + P[1] + P[2] + P[3], art = (p, mood, z) => PetArt.draw({ sp: (p.kd !== 'mix' && PetArt.SP[p.kd]) || p.sp || PetArt.SP.kd, st: p.st, form: p.st === 4 ? p.form : '', eq: p.st >= 2 ? p.eq : {}, mood: mood }, z || 130);
   const toPet = () => Pack.need('pet', () => Pet.open());

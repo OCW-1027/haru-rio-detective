@@ -277,7 +277,7 @@ const MathWorld = (function () {
   function diagStart(lv) {
     const gs = lv === 'c' ? ['c1', 'c2', 'c3'] : lv === 's' ? ['sh', 'sg', 'sc2'] : lv === 'r' ? ['sj1', 'sj2', 'shp', 'shc', 'shb'] : lv === 'e' ? ['e4', 'e5', 'e6'] : ['h1', 'hA', 'h2', 'hB', 'h3'];
     if (lv === 's' || lv === 'r') L = SCILAD; else if (lv === 'e') L = ELAD; else L = LADDER;
-    const pool = L.U.filter(u => gs.indexOf(u.g) >= 0).sort(() => Math.random() - 0.5), units = [];
+    const pool = Fresh.take('mw:diag', L.U.filter(u => gs.indexOf(u.g) >= 0), 20, u => u.id), units = [];
     while (units.length < 20) units.push(pool[units.length % pool.length]);
     units.sort((a, b) => L.U.indexOf(a) - L.U.indexOf(b));   // やさしい 順
     run = { diag: lv, units: units, u: units[0], i: 0, ok: 0, n: 20, wrong: [], res: [] }; ladQ();
@@ -300,9 +300,10 @@ const MathWorld = (function () {
     $('mwList').onclick = () => { sfx('click'); ladList(); };
   }
   function fmtA(p) { return p.type === 'text' ? p.model : p.type === 'choice' ? p.opts[0] : p.type === 'num' ? L._fs(p.a) : p.type === 'set' ? L._fs(p.a[0]) + ', ' + L._fs(p.a[1]) : (p.labels || ['', '']).map((l, i) => l + ' = ' + L._fs(p.a[i])).join('、'); }
+  const ladMake = u => Fresh.gen(() => L.make(u), p => u.id + p.q + (p.svg || '') + (p.a == null ? '' : p.a) + (p.opts ? p.opts[0] : ''));   // 最近と 同じ 問題は 作り直す
   function ladUnit(u) {
     stop();
-    const g = L.GROUPS.find(x => x.id === u.g), ex = L.make(u);
+    const g = L.GROUPS.find(x => x.id === u.g), ex = ladMake(u);
     let h = head(u.icon + ' ' + esc(u.name), '一覧');
     h += '<div class="mw-tag" style="background:' + g.color + '">' + g.name + '</div>';
     if (typeof Lesson !== 'undefined' && Lesson.has(u.id)) h += '<button class="mw-lessonbtn" id="mwLesson"><span>📖</span><span><b>くわしい 解説を 読む</b><small>図・表・例題つきで ゼロから 分かる</small></span></button>';
@@ -325,7 +326,7 @@ const MathWorld = (function () {
     $('mwLsGo').onclick = () => { sfx('click'); if (u.ta) { taStart(u); return; } run = { u: u, i: 0, ok: 0, n: 10, wrong: [] }; ladQ(); };
   }
   function ladQ() {
-    const R = run; if (R.diag) R.u = R.units[R.i]; const u = R.u, p = L.make(u); R.p = p; R.done = false; R.miss = 0;
+    const R = run; if (R.diag) R.u = R.units[R.i]; const u = R.u, p = ladMake(u); R.p = p; R.done = false; R.miss = 0;
     if (p.type === 'choice') { const idx = p.opts.map((o, i) => i); for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; } R.order = idx; }
     let h = head((R.diag ? '🩺 実力診断 ・ ' : '') + u.icon + ' ' + esc(u.name) + ' <small>' + (R.i + 1) + ' / ' + R.n + '</small>', R.diag ? '一覧' : '単元');
     h += '<div class="mw-dots">' + Array.from({ length: R.n }, (_, i) => '<i class="' + (i < R.i ? (R.res && R.res[i] ? 'ok' : 'ng') : i === R.i ? 'cur' : '') + '"></i>').join('') + '</div>';
@@ -368,7 +369,7 @@ const MathWorld = (function () {
   function taStart(u) { stop(); run = { u: u, ta: true, ok: 0, n: 0, end: Date.now() + u.ta * 1000 }; taQ(); run.timer = setInterval(taTick, 250); }
   function taTick() { const R = run; if (!R || !R.ta) return; const left = Math.max(0, Math.ceil((R.end - Date.now()) / 1000)), el = $('mwTaT'); if (el) el.textContent = left; if (left <= 0) taEnd(); }
   function taQ() {
-    const R = run, u = R.u, p = L.make(u); R.p = p; R.lock = false;
+    const R = run, u = R.u, p = ladMake(u); R.p = p; R.lock = false;
     const idx = p.opts.map((o, i) => i).sort(() => Math.random() - 0.5);
     let h = head('⏱ ' + esc(u.name), '単元');
     h += '<div class="mw-ta"><span>残り <b id="mwTaT">' + Math.max(0, Math.ceil((R.end - Date.now()) / 1000)) + '</b> 秒</span><span>正解 <b>' + R.ok + '</b> / ' + R.n + '</span></div>';

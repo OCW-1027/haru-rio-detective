@@ -421,6 +421,7 @@ function startEngChapter(idx) {
   State.engCorrect = 0;
 
   const ch = ENG_CHAPTERS[idx];
+  if (ch && !ch.isEngMystery && ch.questions) Fresh.mark('ch:' + ch.id, ch.questions, q => q.en || q.q);
   if (ch && ch.isEngMystery) {
     // 영어추리 챕터: 스토리 도입 → 퍼즐 → 결말
     State.dialogueQueue = ch.story.intro;

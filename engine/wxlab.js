@@ -440,9 +440,21 @@ const WxLab = (function () {
     { t: '放射冷却', s: '風が 弱く 〔晴れた〕 夜は 地面の 熱が 宇宙へ にげる 〔放射冷却〕で 朝の 気温が 下がり、〔霜〕や 霧が 発生しやすい。', o: [['晴れた', 'くもった', '雨の'], ['放射冷却', 'フェーン現象', '逆転層の 消滅'], ['霜', '雹', '雷']] },
     { t: '低気圧の 発達', s: '低気圧は 〔寒冷〕前線が 温暖前線に 追いついて 〔閉塞〕前線が できる ころ もっとも 発達し、中心気圧は 〔低く〕 なる。', o: [['寒冷', '温暖', '停滞'], ['閉塞', '停滞', '寒冷'], ['低く', '高く']] },
     { t: '等圧線と 風', s: '等圧線の 間隔が 〔せまい〕 ほど 気圧傾度力が 大きく、風が 〔強い〕。地上では 摩擦の ため 等圧線を ななめに 横切り 〔低気圧〕側へ 吹きこむ。', o: [['せまい', '広い'], ['強い', '弱い'], ['低気圧', '高気圧']] },
+    { t: '寒冷前線の 雲', s: '寒冷前線の 近くでは 〔積乱雲〕が 発達し、〔せまい〕 範囲に 〔短い〕 時間 強い 雨が 降る。', o: [['積乱雲', '巻雲', '層雲'], ['せまい', '広い'], ['短い', '長い']] },
+    { t: '温暖前線の 雲', s: '温暖前線の 前方では 〔乱層雲〕が 広がり、〔広い〕 範囲に 〔長い〕 時間 おだやかな 雨が 降る。', o: [['乱層雲', '積乱雲', '巻積雲'], ['広い', 'せまい'], ['長い', '短い']] },
+    { t: '高気圧の 空気', s: '高気圧の 中心付近では 〔下降〕気流が あり、雲が 〔できにくい〕。北半球の 地上では 〔時計〕回りに 風が ふき出す。', o: [['下降', '上昇'], ['できにくい', 'できやすい'], ['時計', '反時計']] },
+    { t: '低気圧の 空気', s: '低気圧の 中心付近では 〔上昇〕気流が あり、雲が 〔できやすい〕。北半球の 地上では 〔反時計〕回りに 風が ふきこむ。', o: [['上昇', '下降'], ['できやすい', 'できにくい'], ['反時計', '時計']] },
+    { t: '夏型の 気圧配置', s: '夏は 〔太平洋〕高気圧に おおわれ、〔南高北低〕の 気圧配置に なり、〔南東〕の 季節風で むし暑い 日が 続く。', o: [['太平洋', 'シベリア', 'オホーツク海'], ['南高北低', '西高東低', '東高西低'], ['南東', '北西', '北東']] },
+    { t: '春と 秋の 天気', s: '春や 秋は 〔移動性〕高気圧と 低気圧が 交互に 〔西〕から 〔東〕へ 通り、天気が 数日ごとに 変わる。', o: [['移動性', '太平洋', 'シベリア'], ['西', '東', '南'], ['東', '西', '北']] },
+    { t: '雲の でき方', s: '空気が 上昇すると、まわりの 気圧が 〔低い〕ので 〔ふくらみ〕、温度が 下がる。〔露点〕より 低く なると 水滴が できて 雲に なる。', o: [['低い', '高い'], ['ふくらみ', 'ちぢみ'], ['露点', '沸点', '融点']] },
+    { t: '気温と 湿度', s: '気温が 上がると 飽和水蒸気量は 〔大きく〕 なる。空気中の 水蒸気の 量が 同じなら、湿度は 〔低く〕 なる。', o: [['大きく', '小さく'], ['低く', '高く']] },
+    { t: '線状降水帯', s: '発達した 〔積乱雲〕が 次々に 発生して 〔列〕に なり、〔同じ〕 場所に 強い 雨が 何時間も 続く。', o: [['積乱雲', '巻雲', '層雲'], ['列', '輪', '点'], ['同じ', 'ちがう']] },
+    { t: '台風の 発生', s: '台風は 海水の 温度が 高い 〔熱帯〕の 海で 生まれる。中心付近の 最大風速が およそ 〔17〕m/s 以上に なった 熱帯低気圧を 台風と いう。', o: [['熱帯', '寒帯', '温帯'], ['17', '5', '50']] },
+    { t: '偏西風', s: '日本の 上空では 〔西〕から 〔東〕へ 偏西風が 吹く。その 中で 特に 強い 流れを 〔ジェット気流〕と いう。', o: [['西', '東', '北'], ['東', '西', '南'], ['ジェット気流', '海風', '貿易風']] },
+    { t: '気圧と 高さ', s: '1気圧は 約 〔1013〕hPa。高い ところほど、上に ある 空気が 少ないので 気圧は 〔低く〕 なる。', o: [['1013', '850', '500'], ['低く', '高く']] },
   ];
   function genDesc() {
-    const d = pick(DESC), blanks = d.s.match(/〔[^〕]+〕/g).map(x => x.slice(1, -1));
+    const d = Fresh.pick('wl:desc', DESC, x => x.t), blanks = d.s.match(/〔[^〕]+〕/g).map(x => x.slice(1, -1));
     return { desc: true, title: d.t, s: d.s, blanks: blanks, opts: d.o.map(o => shuffle(o)), step: 0, miss: 0 };
   }
 
@@ -562,13 +574,13 @@ const WxLab = (function () {
   }
   function gakkaStart(cat) {
     const G = WX_GAKKA, grp = c => { const x = G.cats.find(k => k[0] === c); return x ? (x[3] || 'ippan') : 'ippan'; };
-    const pool = shuffle(G.q.filter(q => cat.indexOf('all-') === 0 ? grp(q[0]) === cat.slice(4) : q[0] === cat)).slice(0, 10);
+    const pool = Fresh.take('wl:gk', G.q.filter(q => cat.indexOf('all-') === 0 ? grp(q[0]) === cat.slice(4) : q[0] === cat), 10, q => q[1]);
     const cn = c => { const x = G.cats.find(k => k[0] === c); return x ? x[1] + ' ' + x[2] : ''; };
     const items = pool.map(q => mk('<small class="wl-gk-cat">' + esc(cn(q[0])) + '</small><br>' + esc(q[1]), null, q.slice(2, 6).map(esc), '<b>' + esc(q[2]) + '</b><br>' + esc(q[6])));
     items.forEach(it => it.txt = true);
     run = { mod: 'gakka', cat: cat, items: items, i: 0, ok: 0 }; ask();
   }
-  function start(mod) { const items = []; for (let i = 0; i < 10; i++) items.push(GEN[mod]()); run = { mod: mod, items: items, i: 0, ok: 0 }; ask(); }
+  function start(mod) { const items = [], key = x => x.desc ? x.title : x.q + (x.map || '') + x.opts.slice().sort().join(); for (let i = 0; i < 10; i++) items.push(Fresh.gen(GEN[mod], key)); run = { mod: mod, items: items, i: 0, ok: 0 }; ask(); }
   function head() { const m = MODS.find(x => x.id === run.mod); return '<div class="wl-top"><button class="wl-back" id="wlQuit">✕ やめる</button><b>' + m.icon + ' ' + m.name + '</b><span>' + (run.i + 1) + ' / ' + run.items.length + '</span></div><div class="wl-bar"><i style="width:' + Math.round(run.i / run.items.length * 100) + '%"></i></div>'; }
   function ask() {
     const it = run.items[run.i]; if (!it) return result();

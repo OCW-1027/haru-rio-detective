@@ -6797,12 +6797,14 @@ const Kanken = (function () {
     const idx = shuffle(it.opts.map((x, j) => j)); it.ans = idx.indexOf(0); it.opts = idx.map(j => it.opts[j]); return it;
   }
   function gen(sec, n) {
-    const Lv = L(), out = [];
-    const take = (len, f) => shuffle(Array.from({ length: len }, (x, j) => j)).slice(0, n).forEach(j => out.push(f(j)));
+    const Lv = L(), out = [], R = data().rec, id = 'kk' + lv + ':' + sec;
+    // まだの 問題 6割・苦手 3割・できた 問題 1割。最近 出した ものは 後回し (engine/fresh.js)
+    const sel = (list, rk, key) => { const r = x => R[lv + ':' + rk(x)], bad = x => r(x) && r(x)[1] > 0 && r(x)[0] < 2; return Fresh.mix(id, [[list.filter(x => !r(x)), .6], [list.filter(bad), .3], [list.filter(x => r(x) && !bad(x)), .1]], n, key); };
+    const take = (len, f) => sel(Array.from({ length: len }, (x, j) => j), j => sec + ':' + j).forEach(j => out.push(f(j)));
     // 読み・書きは 同じ ことばが 1回の セットで 重ならないように (2字とも その級の 漢字の ことばが ある ため)
-    const uniq = idx => { const seen = new Set(), r = []; idx.forEach(j => { const w = split(Lv.READ[j])[1]; if (r.length < n && !seen.has(w)) { seen.add(w); r.push(j); } }); return r; };
-    if (sec === 'read') uniq(shuffle(Lv.READ.map((x, j) => j))).forEach(j => out.push(readItem(j)));
-    else if (sec === 'write') uniq(shuffle(Lv.READ.map((x, j) => j).filter(writable))).forEach(j => out.push(writeItem(j)));
+    const word = j => split(Lv.READ[j])[1];
+    if (sec === 'read') sel(Lv.READ.map((x, j) => j), j => 'read:' + j, word).forEach(j => out.push(readItem(j)));
+    else if (sec === 'write') sel(Lv.READ.map((x, j) => j).filter(writable), j => 'write:' + j, word).forEach(j => out.push(writeItem(j)));
     else if (sec === 'okuri') take(Lv.OKURI.length, okuriItem);
     else if (sec === 'onkun') take(Lv.ONKUN.length, onkunItem);
     else if (sec === 'taigi') take(Lv.TAIGI.length, taigiItem);
@@ -6814,10 +6816,10 @@ const Kanken = (function () {
     else if (sec === 'goji') take(Lv.GOJI.length, gojiItem);
     else if (sec === 'kyuji') take(Lv.KYUJI.length, kyujiItem);
     else if (sec === 'hyogai') take(Lv.HYOGAI.length, hyogaiItem);
-    else if (sec === 'bunsho') for (const p of shuffle(Lv.BUNSHO.map((x, j) => j))) { if (out.length >= n) break; marks(p).forEach((m, j) => { if (out.length < n) out.push(bunshoItem(p, j)); }); }
+    else if (sec === 'bunsho') for (const p of Fresh.order(id, Lv.BUNSHO.map((x, j) => j))) { if (out.length >= n) break; Fresh.mark(id, [p]); marks(p).forEach((m, j) => { if (out.length < n) out.push(bunshoItem(p, j)); }); }
     else if (sec === 'koji') take(Lv.KOJI.length, j => blankItem('koji', j, Lv.KOJI, '〔 〕に 入る 漢字は?'));
     else if (sec === 'bushu') take(Lv.BUSHU.length, bushuItem);
-    else if (sec === 'stroke') shuffle(newKanji()).slice(0, n).forEach((k, j) => out.push(strokeItem(k, j % 2 ? 'count' : 'order')));
+    else if (sec === 'stroke') Fresh.take(id, newKanji(), n).forEach((k, j) => out.push(strokeItem(k, j % 2 ? 'count' : 'order')));
     return out;
   }
   function fromKey(key) {
@@ -6974,7 +6976,7 @@ const Kanken = (function () {
   // ---- ドリル (選択式) ----
   function startDrill(sec) { start(SEC[sec].icon + ' ' + SEC[sec].name, gen(sec, 10), 'drill'); }
   function startWeak() {
-    const items = shuffle(weakKeys()).slice(0, 10).map(fromKey).filter(Boolean);
+    const items = Fresh.take('kk' + lv + ':weak', weakKeys(), 10).map(fromKey).filter(Boolean);
     if (!items.length) return;
     start('❗ 苦手 復習', items, 'weak');
   }
@@ -7029,7 +7031,7 @@ const Kanken = (function () {
 
   // ---- 手書き 書き取り ----
   function startHW() {
-    const idx = shuffle(L().READ.map((x, i) => i).filter(i => writable(i) && !split(L().READ[i])[1].split('').some(noStroke) && split(L().READ[i])[1].split('').filter(isKanji).length <= 3)).slice(0, 8);
+    const idx = Fresh.take('kk' + lv + ':hw', L().READ.map((x, i) => i).filter(i => writable(i) && !split(L().READ[i])[1].split('').some(noStroke) && split(L().READ[i])[1].split('').filter(isKanji).length <= 3), 8, i => split(L().READ[i])[1]);
     run = { title: '✍️ 手書き 書き取り', items: idx.map(i => ({ hw: true, key: 'hw:' + i, i: i })), i: 0, ok: 0, mode: 'hw', res: [] };
     ask();
   }

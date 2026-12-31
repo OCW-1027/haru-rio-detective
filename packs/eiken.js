@@ -15614,7 +15614,7 @@ const EikenInterview = (function () {
   // ================= 進行 =================
   function begin(c) {
     stop();
-    st = { c: c, ans: {}, sec: {}, peek: 0, free: shuffle(EIKEN_INTERVIEW.free)[0] };
+    st = { c: c, ans: {}, sec: {}, peek: 0, free: Fresh.pick('iv:free', EIKEN_INTERVIEW.free, x => JSON.stringify(x)) };
     const t = 'Hello. My name is Ms. Green. May I have your name, please? ... Thank you, ' + NAME + '. Please have a seat.';
     screen(0, t, '<div class="ek-box ek-center"><p>面接室に 入ったよ。あいさつを してから 始めよう。<br><span class="ek-small">本番では 入室・あいさつ・態度も 評価されます (アティチュード 3点)。</span></p><button class="ek-primary" id="ivGo">はじめる</button></div>', true);
     api.speak(t, 'W');
@@ -15774,7 +15774,7 @@ const Eiken = (function () {
   const DAY = 864e5;
   const BOX_DAYS = [0, 1, 2, 4, 7, 15, 30];   // box n 을 맞힌 뒤 다음 출제까지 일수
   const MASTER_BOX = 4;                        // 이 이상이면 「覚えた」
-  const NEW_PER_DAY = 15;
+  const NEW_PER_DAY = 30;                       // 1日の 目安 (こえても 1セットに 5語は 新しい 単語が 出る)
   const OFFICIAL = {
     g2: 'https://www.eiken.or.jp/eiken/exam/grade_2/',
     p1: 'https://www.eiken.or.jp/eiken/exam/grade_p1/',
@@ -15958,7 +15958,7 @@ const Eiken = (function () {
   function pct(a, b) { return b ? (a * 100 / b).toFixed(1) : 0; }
   function home() {
     const e = data(), vs = vocabStats(level, pos);
-    const newLeft = newLeftToday(e);
+    const plan = sharePlan(e, wordList(level, pos), Date.now());
     let h = '<div class="ek-hero"><div><div class="ek-kicker">コラドン&コラリンの</div><h1 class="ek-h1">英検道場</h1>';
     h += '<div class="ek-levels"><button class="ek-lv' + (level === 'g2' ? ' on' : '') + '" data-lv="g2">2級</button><button class="ek-lv' + (level === 'p1' ? ' on' : '') + '" data-lv="p1">準1級</button></div></div>';
     h += '<img src="assets/img/chars/spirits/korarin_greet_01.webp" alt=""></div>';
@@ -15970,7 +15970,7 @@ const Eiken = (function () {
       h += '<button class="ek-pos-b' + (pos === p.id ? ' on' : '') + '" data-pos="' + p.id + '"><span class="ek-pos-n">' + p.icon + ' ' + p.name + '</span><span class="ek-pos-c">✅' + st.mastered + ' 📒' + st.learning + ' / ' + st.total + '</span><span class="ek-pos-m"><i style="width:' + pct(st.mastered, st.total) + '%"></i><i class="l" style="width:' + pct(st.learning, st.total) + '%"></i></span></button>';
     });
     h += '</div>';
-    h += '<div class="ek-today-row"><span>🔁 復習 <b>' + vs.due + '</b></span><span>🆕 新しい 単語 <b>' + Math.min(newLeft, vs.fresh) + '</b></span><span>✅ 覚えた <b>' + vs.mastered + '</b> / ' + vs.total + '</span></div>';
+    h += '<div class="ek-today-row"><span>🔁 復習 <b>' + vs.due + '</b></span><span>🆕 次の セットの 新しい 単語 <b>' + plan.nw + '</b></span><span>✅ 覚えた <b>' + vs.mastered + '</b> / ' + vs.total + '</span></div>';
     h += '<div class="ek-meter"><i style="width:' + pct(vs.mastered, vs.total) + '%"></i><i class="l" style="width:' + pct(vs.learning, vs.total) + '%"></i></div>';
     h += '<div class="ek-today-row ek-today-row2"><span>📒 練習中 <b>' + vs.learning + '</b>語</span><span>📅 きょう 新しく 学んだ <b>' + (dayLv(e).n || 0) + '</b>語</span><span>📚 これまでに 学んだ <b>' + (vs.mastered + vs.learning) + '</b>語</span></div>';
     h += '<p class="ek-small ek-srs-note">✅「覚えた」は 日を あけて 正解を 重ねた 単語 (きょう → 1日後 → 2日後 → 4日後 で 4回 正解)。きょう 正解した 単語は 📒 練習中 に ちゃんと 記録されて、次の 日の 復習で 出てきます。</p>';
@@ -16001,22 +16001,40 @@ const Eiken = (function () {
 
   // ---------- 単語 (간격반복) ----------
   let vq = null;
-  function buildVocabQueue() {
+  function buildVocabQueue(only) {
     const e = data(), list = wordList(level, pos), t = Date.now();
-    const due = shuffle(list.filter(w => { const s = e.srs[level + ':' + w.en]; return s && s[1] <= t; })).slice(0, 20);
-    const newLeft = newLeftToday(e);
-    const fresh = list.filter(w => !e.srs[level + ':' + w.en]).slice(0, Math.min(newLeft, 10));
-    return shuffle(due.concat(fresh)).map(w => ({ w: w, retry: false }));
+    const R = w => e.srs[level + ':' + w.en], P = sharePlan(e, list, t), en = w => w.en;
+    // 新しい 単語 + まちがえた 単語 + 復習の 日が 来た 単語。直前の セットに 出た 単語は 出さない (Fresh が 覚えて いる)
+    const due = list.filter(w => { const s = R(w); return s && s[1] <= t; }), bad = due.filter(w => R(w)[0] === 0), rev = due.filter(w => R(w)[0] > 0), fresh = list.filter(w => !R(w));
+    if (only) return Fresh.take('voc:' + level, fresh, 10, en).map(w => ({ w: w, retry: 0 }));
+    const N = P.nw + P.bad + P.rev, size = Math.max(N, Math.min(15, list.length)), wait = list.filter(w => { const s = R(w); return s && s[1] > t; });
+    const A = Fresh.order('voc:' + level, bad, en), RC = new Set(Fresh._ring('voc:' + level).slice(-25)), far = L => L.filter(w => !RC.has(w.en));
+    let L = byPos(Fresh.order('voc:' + level, fresh, en), P.nw).concat(far(A).slice(0, P.bad), far(Fresh.order('voc:' + level, rev, en)).slice(0, P.rev));
+    // 足りない ぶん: 新しい 単語 → 少し 前に やった 単語 (復習の 日は まだ)
+    [fresh, far(rev), far(Fresh.order('voc:' + level, wait, en)), due, wait].forEach(M => { const S = new Set(L); (M === fresh ? shuffle(M) : M).forEach(w => { if (L.length < size && !S.has(w)) { S.add(w); L.push(w); } }); });
+    Fresh.mark('voc:' + level, L, en);
+    return shuffle(L).map(w => ({ w: w, retry: 0 }));
+  }
+  // 1セットの 中身。復習が たまって いる ときは 復習を 多めに
+  function sharePlan(e, list, t) {
+    let nf = 0, nb = 0, nr = 0; list.forEach(w => { const s = e.srs[level + ':' + w.en]; if (!s) nf++; else if (s[1] <= t) { if (s[0]) nr++; else nb++; } });
+    const many = nr > 40, bad = Math.min(nb, 4), rev = Math.min(nr, many ? 10 : 7), nw = Math.min(nf, Math.max(newLeftToday(e) > 0 ? (many ? 7 : 10) : 5, 15 - bad - rev));   // 1セット 15語 以上
+    return { nw: nw, bad: bad, rev: rev };
+  }
+  // 新しい 単語は 動詞・名詞・形容詞・熟語を まぜて えらぶ (リストの 順では 出さない)
+  function byPos(L, n) {
+    const G = {}; L.forEach(w => (G[w.pos] || (G[w.pos] = [])).push(w)); const K = shuffle(Object.keys(G)), out = [];
+    while (out.length < n && K.some(k => G[k].length)) K.forEach(k => { if (out.length < n && G[k].length) out.push(G[k].shift()); });
+    return out;
   }
   // 퀴즈: SRS 와 별도로 아무 단어나 10문 (이미 본 단어 우선 섞기)
   function buildQuizQueue() {
     const e = data(), list = wordList(level, pos);
     const seen = list.filter(w => e.srs[level + ':' + w.en]);
-    const src = seen.length >= 10 ? shuffle(seen).slice(0, 6).concat(shuffle(list).slice(0, 4)) : shuffle(list).slice(0, 10);
-    const uniq = []; const u = new Set(); src.forEach(w => { if (!u.has(w.en)) { u.add(w.en); uniq.push(w); } });
-    return shuffle(uniq).map(w => ({ w: w, retry: false, quiz: true }));
+    const R = w => e.srs[level + ':' + w.en];
+    return Fresh.mix('voc:' + level, [[seen.filter(w => R(w)[0] < MASTER_BOX), .4], [seen.filter(w => R(w)[0] >= MASTER_BOX), .2], [list.filter(w => !R(w)), .4]], 10, w => w.en).map(w => ({ w: w, retry: 0, quiz: true }));
   }
-  function vocab() { vq = { list: buildVocabQueue(), i: 0, ok: 0, ng: 0, mode: 'srs' }; vocabQ(); }
+  function vocab(only) { vq = { list: buildVocabQueue(only === true), i: 0, ok: 0, ng: 0, mode: 'srs' }; vocabQ(); }
   function quiz() { vq = { list: buildQuizQueue(), i: 0, ok: 0, ng: 0, mode: 'quiz' }; vocabQ(); }
   function sub() { return (level === 'g2' ? '2級' : '準1級') + (pos === 'all' ? '' : ' · ' + POS_NAME[pos]); }
   function vocabQ() {
@@ -16025,20 +16043,20 @@ const Eiken = (function () {
     if (!vq.list.length) {
       const more = vocabStats(level, pos).fresh > 0;
       root.innerHTML = header(title, sub()) + '<div class="ek-box ek-center"><div class="ek-big">🎉</div><p>きょうの 単語は ぜんぶ 終わりました!</p>' +
-        (more ? '<button class="ek-primary" id="ekMore">🆕 もっと 新しい 単語 (+10)</button>' : '') +
+        (more ? '<button class="ek-primary" id="ekMore">🆕 新しい 単語だけ 10語</button>' : '') +
         '<button class="ek-secondary" data-go="quiz">⚡ 10問 クイズ</button><button class="ek-secondary" data-go="home">道場に もどる</button></div>';
       bindGo(root);
-      const m = document.getElementById('ekMore'); if (m) m.onclick = () => { sfx('click'); const d = data(), v = dayLv(d); v.bonus = (v.bonus || 0) + 10; save(); vocab(); };
+      const m = document.getElementById('ekMore'); if (m) m.onclick = () => { sfx('click'); const d = data(), v = dayLv(d); v.bonus = (v.bonus || 0) + 10; save(); vocab(true); };
       return;
     }
     if (vq.i >= vq.list.length) {
       const more = vq.mode === 'srs' && vocabStats(level, pos).fresh > 0;
-      root.innerHTML = header(title, '結果') + '<div class="ek-box ek-center"><div class="ek-big">' + (vq.ng ? '👍' : '🏆') + '</div><p>正解 <b>' + vq.ok + '</b> ・ まちがい <b>' + vq.ng + '</b></p><p class="ek-small">まちがえた 単語は 少し あとで また 出てきます。</p>' +
+      root.innerHTML = header(title, '結果') + '<div class="ek-box ek-center"><div class="ek-big">' + (vq.ng ? '👍' : '🏆') + '</div><p>正解 <b>' + vq.ok + '</b> ・ まちがい <b>' + vq.ng + '</b></p><p class="ek-small">つぎの セットは ちがう 単語が 出ます。まちがえた 単語は 1セット 以上 あけて また 出てきます。</p>' +
         '<button class="ek-primary" data-go="' + (vq.mode === 'quiz' ? 'quiz' : 'vocab') + '">もう1セット</button>' +
-        (more ? '<button class="ek-secondary" id="ekMore">🆕 新しい 単語を もっと (+10)</button>' : '') +
+        (more ? '<button class="ek-secondary" id="ekMore">🆕 新しい 単語だけ 10語</button>' : '') +
         '<button class="ek-secondary" data-go="home">道場に もどる</button></div>';
       bindGo(root);
-      const m = document.getElementById('ekMore'); if (m) m.onclick = () => { sfx('click'); const d = data(), v = dayLv(d); v.bonus = (v.bonus || 0) + 10; save(); vocab(); };
+      const m = document.getElementById('ekMore'); if (m) m.onclick = () => { sfx('click'); const d = data(), v = dayLv(d); v.bonus = (v.bonus || 0) + 10; save(); vocab(true); };
       return;
     }
     const item = vq.list[vq.i], w = item.w, key = level + ':' + w.en;
@@ -16077,7 +16095,7 @@ const Eiken = (function () {
         if (ok && !item.retry) { const nb = Math.min(cur[0] + 1, BOX_DAYS.length - 1); d.srs[key] = [nb, dueIn(BOX_DAYS[nb])]; vq.ok++; }
         else if (ok) { d.srs[key] = [Math.max(1, cur[0]), dueIn(1)]; vq.ok++; }
         // まちがい: 覚えた 単語は 1段 下げるだけ (1回の ミスで 0 に もどさない)。まだの 単語は 0 から
-        else { d.srs[key] = [cur[0] >= MASTER_BOX ? cur[0] - 1 : 0, Date.now()]; vq.ng++; vq.list.push({ w: w, retry: true }); }
+        else { d.srs[key] = [cur[0] >= MASTER_BOX ? cur[0] - 1 : 0, Date.now()]; vq.ng++; const left = vq.list.length - vq.i - 1; if (item.retry < 1 && left >= 3) vq.list.splice(vq.i + 1 + Math.min(left, 5 + Math.floor(Math.random() * 4)), 0, { w: w, retry: item.retry + 1 }); }   // 少し あけて 1回だけ もう一度。それでも だめなら 次の 次の セットで
       }
       save();
       speak(w.en, 'N');
@@ -16130,15 +16148,15 @@ const Eiken = (function () {
     area().innerHTML = h; bindGo(area());
     area().querySelectorAll('[data-tag]').forEach(b => b.onclick = () => { sfx('click'); p1opt.tag = b.dataset.tag; part1(); });
     const pool = () => set.map((q, i) => i).filter(i => p1opt.tag === 'all' || set[i].tag === p1opt.tag);
-    const score = i => { const r = rec[i]; return r ? (r[1] > 0 ? 6 + r[1] * 2 - r[0] : -1 - r[0]) : 2; };   // まちがえた 問題 > まだの 問題 > 正解した 問題
+    const rid = 'ek1:' + (k1 ? 'k1' : level), isBad = i => rec[i] && rec[i][1] > 0 && rec[i][1] >= rec[i][0];   // まだの 問題 6割・苦手 3割・正解した 問題 1割。直前の セットの 問題は 出さない
     const start = list => { sfx('click'); enterSub('p1Q'); pq = { list: list, i: 0, ok: 0 }; part1Q(); const pg = ekPage(); if (pg) pg.scrollTop = 0; };
-    document.getElementById('p1Go10').onclick = () => start(shuffle(shuffle(pool()).sort((a, b) => score(b) - score(a)).slice(0, 10)));
-    document.getElementById('p1GoWrong').onclick = () => start(shuffle(pool().filter(i => rec[i] && rec[i][1] > 0 && rec[i][1] >= rec[i][0])).slice(0, 10));
+    document.getElementById('p1Go10').onclick = () => { const L = pool(); start(Fresh.mix(rid, [[L.filter(i => !rec[i]), .6], [L.filter(isBad), .3], [L.filter(i => rec[i] && !isBad(i)), .1]], 10)); };
+    document.getElementById('p1GoWrong').onclick = () => start(Fresh.take(rid, pool().filter(isBad), 10));
     document.getElementById('p1GoExam').onclick = () => {
       // 本番 비율: 語彙 대부분 + 熟語 몇 개 (+ 2級은 文法)
-      if (k1) return start(shuffle(set.map((q, i) => i)).slice(0, 22));
-      const by = t => shuffle(set.map((q, i) => i).filter(i => set[i].tag === t));
-      const L = level === 'p1' ? by('語彙').slice(0, 14).concat(by('熟語').slice(0, 4)) : by('語彙').slice(0, 10).concat(by('熟語').slice(0, 4), by('文法').slice(0, 3));
+      if (k1) return start(Fresh.take(rid, set.map((q, i) => i), 22));
+      const by = (t, n) => Fresh.take(rid, set.map((q, i) => i).filter(i => set[i].tag === t), n);
+      const L = level === 'p1' ? by('語彙', 14).concat(by('熟語', 4)) : by('語彙', 10).concat(by('熟語', 4), by('文法', 3));
       start(L);
     };
   }
@@ -16183,9 +16201,9 @@ const Eiken = (function () {
     if (part === undefined) return listenMenu();
     enterSub('listenQ'); lpart = part;
     const rec = REC('listen'), all = SET('listen');
-    const score = i => { const r = rec[i] || rec[i + '.0']; return r ? (r[1] > 0 ? 6 + r[1] * 2 - r[0] : -1 - r[0]) : 2; };
-    const pick = shuffle(all.map((x, i) => i).filter(i => !part || all[i].part === part)).sort((a, b) => score(b) - score(a)).slice(0, 10);
-    lq = { list: shuffle(pick), i: 0, ok: 0, total: 0, part: part }; listenQ();
+    const R = i => rec[i] || rec[i + '.0'], isBad = i => { const r = R(i); return r && r[1] > 0 && r[1] >= r[0]; }, P = all.map((x, i) => i).filter(i => !part || all[i].part === part);
+    const pick = Fresh.mix('ekls:' + level, [[P.filter(i => !R(i)), .6], [P.filter(isBad), .3], [P.filter(i => R(i) && !isBad(i)), .1]], 10);
+    lq = { list: pick, i: 0, ok: 0, total: 0, part: part }; listenQ();
   }
   function listenMenu() {
     const rec = REC('listen'), all = SET('listen');
@@ -16385,7 +16403,7 @@ const Eiken = (function () {
   };
   function pickReading(type, nq) {
     const all = SET('read').filter(r => r.type === type && (type === 'cloze' || r.questions.length >= nq));
-    const real = shuffle(all.filter(r => r.real)), mini = shuffle(all.filter(r => !r.real));
+    const o = L => Fresh.order('ekrd:' + level, L, r => r.id), real = o(all.filter(r => r.real)), mini = o(all.filter(r => !r.real));
     return real.concat(mini);
   }
   // 固定の 回 (第1回, 第2回 …): 本番サイズの 長文・リスニング・大問1 を 前から 順に 区切って 割り当てる。
@@ -16416,19 +16434,21 @@ const Eiken = (function () {
   function buildMock() {
     const C = MOCK[level], set = P1SET();
     const p1 = [];
-    Object.keys(C.p1).forEach(t => { p1.push(...shuffle(set.map((q, i) => i).filter(i => set[i].tag === t)).slice(0, C.p1[t])); });
+    Object.keys(C.p1).forEach(t => { p1.push(...Fresh.take('ek1:' + level, set.map((q, i) => i).filter(i => set[i].tag === t), C.p1[t])); });
     const clz = pickReading('cloze', 3).slice(0, C.cloze);
     const used = new Set(); const cnt = [];
     C.content.forEach(nq => { const r = pickReading('content', nq).find(x => !used.has(x.id) && x.questions.length >= nq) || pickReading('content', 3).find(x => !used.has(x.id)); if (r) { used.add(r.id); cnt.push(r); } });
+    Fresh.mark('ekrd:' + level, clz.concat(cnt), r => r.id);
     const LS = SET('listen').map((x, i) => [x, i]);
     const lis = [];
     C.L.forEach(([part, n, nq]) => {
-      const pool = shuffle(LS.filter(([x]) => x.part === part && ((x.qs ? x.qs.length : 1) === nq)));
-      const fallback = shuffle(LS.filter(([x]) => x.part === part));
+      const o = L => Fresh.order('ekls:' + level, L, x => x[1]), pool = o(LS.filter(([x]) => x.part === part && ((x.qs ? x.qs.length : 1) === nq)));
+      const fallback = o(LS.filter(([x]) => x.part === part));
       (pool.length >= n ? pool : pool.concat(fallback.filter(f => !pool.includes(f)))).slice(0, n).forEach(([x, i]) => lis.push(i));
     });
+    Fresh.mark('ekls:' + level, lis);
     const W = SET('write');
-    const wsum = shuffle(W.filter(w => w.type === 'summary'))[0], wop = shuffle(W.filter(w => w.type === 'opinion'))[0];
+    const wk = w => w.id || w.q || w.topic || JSON.stringify(w).slice(0, 200), wsum = Fresh.pick('ekwr:' + level, W.filter(w => w.type === 'summary'), wk), wop = Fresh.pick('ekwr:' + level, W.filter(w => w.type === 'opinion'), wk);
     return { level: level, p1: p1.map(i => ({ i: i, order: shuffle([0, 1, 2, 3]) })), cloze: clz, content: cnt, lis: lis, wsum: wsum, wop: wop,
       ans: {}, lans: {}, li: 0, t0: Date.now(), stage: 'read', rscore: null };
   }

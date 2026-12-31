@@ -21,6 +21,7 @@
    "data/series4-scientists.js",
    "data/series4-scientists-learn.js",
    "engine/pack.js",
+   "engine/fresh.js",
    "engine/core.js",
    "engine/ui-modal.js",
    "engine/story.js",

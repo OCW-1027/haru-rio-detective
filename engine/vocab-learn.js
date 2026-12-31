@@ -404,13 +404,7 @@ function vlStartQuiz(filter) {
     alert('クイズに必要な単語が 4個以上 必要です。');
     return;
   }
-  // Shuffle
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  const count = Math.min(15, pool.length);
-  VlearnState.quizPool = pool.slice(0, count);
+  VlearnState.quizPool = Fresh.take('vl:' + cat.id, pool, 15, w => w.en);   // 最近 出た 単語は 後回し
   VlearnState.quizDistractors = cat.words;
   VlearnState.quizFilter = filter;
   VlearnState.quizIdx = 0;

@@ -371,7 +371,7 @@ const PetCare = function (X) {
       const k = b.dataset.k, done = q[k] === today(), up = t => { if (!done) { q[k] = today(); if (q.h < 5) { q.h++; if (q.h === 3 && palN(d) > 3) t += '<br>✨ 新しい ともだちを しょうかいして くれた!'; if (q.h === 5) { const g = shuffle(PET.furn.filter(f => !d.item[f[0]] && f[3] <= 200))[0]; if (g) { d.item[g[0]] = 1; t += '<br>🎁 なかよしの しるしに「' + g[1] + ' ' + g[2] + '」を もらった!'; } else { C.add(60); t += '<br>🎁 コイン +60!'; } diary(a[0] + 'と しんゆうに なった!'); } } } p.joy = clamp(p.joy + 10); save(); snd('chime'); const y = page().scrollTop; pal(i); page().scrollTop = y; $('ptPt').innerHTML = t; };
       if (k === 'play') return up(pick(PET.scene).replace('{a}', esc(p.nm)).replace('{b}', a[0]));
       if (k === 'gift') { const O = PET.food.filter(f => d.food[f[0]] || d.coin >= f[3]).slice().sort((x, y) => (d.food[y[0]] || 0) - (d.food[x[0]] || 0)).slice(0, 9); snd('click'); return over('<h3>' + a[0] + 'に 何を あげる?</h3><div class="pt-foods">' + O.map(f => '<button data-g="' + f[0] + '"><span>' + f[1] + '</span><b>' + f[2] + '</b><small>' + (d.food[f[0]] ? '×' + d.food[f[0]] : '🪙 ' + f[3]) + '</small></button>').join('') + '</div><button class="pt-btn sub" data-x>やめる</button>', (o, c) => o.querySelectorAll('[data-g]').forEach(x => x.onclick = () => { const f = foodOf(x.dataset.g); if (d.food[f[0]]) d.food[f[0]]--; else if (!C.spend(f[3])) return; c(); up('「わあ、' + f[1] + ' ' + f[2] + '! ありがとう!」'); })); }
-      const Q = pick(PET.trip); snd('click'); ask(Q.q[0], Q.q[1], Q.fact, ok => up(ok ? '「せいかい! さすが!」' : '「おしい! いっしょに 覚えよう」'));
+      const Q = Fresh.pick('pt:trip', PET.trip, x => x.q[0]); snd('click'); ask(Q.q[0], Q.q[1], Q.fact, ok => up(ok ? '「せいかい! さすが!」' : '「おしい! いっしょに 覚えよう」'));
     }));
   }
 
@@ -615,7 +615,7 @@ const PetGrow = function (X) {
  */
 const Pet = (function () {
   const C = Coin, FR = C.FR, SP = PetArt.SP, FORM = PetArt.FORM, STEP = [1, 4, 11, 23, 38], STN = ['たまご', '赤ちゃん', 'こども', 'わかもの', 'おとな'], NEXT_EGG = 10;
-  const $ = id => document.getElementById(id), rnd = n => Math.floor(Math.random() * n), pick = a => a[rnd(a.length)], shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const $ = id => document.getElementById(id), rnd = n => Math.floor(Math.random() * n), pick = a => Fresh.any(a), shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const esc = s => escapeHtml(String(s)), snd = t => { try { sfx(t); } catch (e) {} }, clamp = v => Math.max(0, Math.min(100, v)), save = C.save;
   function D() { const d = C.D(); ['item', 'food', 'ate', 'forms', 'card', 'best'].forEach(k => { d[k] = d[k] || {}; }); d.old = d.old || []; d.furn = d.furn || []; d.room = d.room || 'lib'; d.item.lib = 1; return d; }
   const cur = () => D().cur;

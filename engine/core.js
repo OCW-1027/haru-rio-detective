@@ -53,18 +53,19 @@ function makeMeaningQuestion(item, distractorPool) {
 
 // 챕터 1개 생성 (단어 풀 + 문항 수)
 function buildChapter(id, icon, title, desc, sourceArr, count, type) {
-  const sample = shuffleArr(sourceArr).slice(0, count);
+  const sample = Fresh.order('ch:' + id, sourceArr, x => x.en).slice(0, count);   // 最近 出た 単語は 後回し (記録は 章を 始めた とき: story.js)
   let questions;
   if (type === 'meaning') {
-    questions = sample.map(item => makeMeaningQuestion(item, sourceArr));
+    questions = shuffleArr(sample).map(item => makeMeaningQuestion(item, sourceArr));
   } else if (type === 'spell') {
     // 스펠 문제는 너무 긴 단어 제외 (12자 이내)
     const spellable = sourceArr.filter(x => x.en.length <= 10 && !/[ -]/.test(x.en));
-    const spellSample = shuffleArr(spellable).slice(0, count);
+    const spellSample = Fresh.order('ch:' + id, spellable, x => x.en).slice(0, count);
     questions = spellSample.map(item => ({
       type: 'spell',
       q: item.ja,
       word: item.en.toUpperCase(),
+      en: item.en,
     }));
   }
   return {
@@ -183,7 +184,7 @@ function buildAllChapters() {
 // 틀린 단어들로 복습 챕터 만들기
 function buildReviewChapter(wrongList) {
   const count = Math.min(wrongList.length, 15);
-  const sample = shuffleArr(wrongList).slice(0, count);
+  const sample = Fresh.order('ch:review', wrongList, x => x.en).slice(0, count);
   // 오답 보기는 전체 단어 풀에서
   const distractorPool = [...ALL_G2, ...ALL_IDIOMS, ...G_PRE1_WORDS];
   const questions = sample.map(item => makeMeaningQuestion(item, distractorPool));

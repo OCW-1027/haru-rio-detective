@@ -163,27 +163,27 @@ const MainStory = (function () {
   function bossQs() {
     const S = [];
     // 1 英語 (英検2級 大問1)
-    const E = shuffle(typeof EIKEN_G2_PART1 !== 'undefined' ? EIKEN_G2_PART1 : []).slice(0, 3);
+    const E = Fresh.take('ms:g2', typeof EIKEN_G2_PART1 !== 'undefined' ? EIKEN_G2_PART1 : [], 3, x => x.q);
     S.push({ name: '英語の 試練', icon: '🔤', qs: E.map(it => ({ q: it.q, opts: it.options, a: it.answer, exp: it.exp || '' })) });
     // 2 算数 (インド式)
     const T = IM.T.filter(t => t.ans === 'num' && t.course !== 'tatsujin');
-    S.push({ name: '算数の 試練', icon: '🔢', qs: shuffle(T).slice(0, 3).map(t => {
+    S.push({ name: '算数の 試練', icon: '🔢', qs: Fresh.take('ms:im', T, 3, t => t.id).map(t => {
       const ex = t.make(t.rand(1)), a = ex.a, ds = new Set([a]);
       [a + 10, a - 10, a + 1, a - 1, a + 100, a + 9].forEach(v => { if (ds.size < 4 && v > 0) ds.add(v); });
       const opts = shuffle([...ds]);
       return { q: ex.q + ' = ?', opts: opts.map(String), a: opts.indexOf(a), exp: t.name + ': ' + t.short };
     }) });
     // 3 地理 (世界追跡の 都市)
-    const C = shuffle(WORLD_CITIES).slice(0, 3);
+    const C = Fresh.take('ms:city', WORLD_CITIES, 3, c => c.id);
     S.push({ name: '地理の 試練', icon: '🌍', qs: C.map(c => {
       const pool = shuffle(WORLD_CITIES.filter(x => x.country !== c.country && x.cur !== c.cur && x.sight !== c.sight)).slice(0, 3);
       const opts = shuffle([c].concat(pool));
       return { q: '通貨が「' + c.cur + '」で、' + c.sight + 'が ある 都市は?', opts: opts.map(x => x.name), a: opts.indexOf(c), exp: c.name + ' (' + c.country + ') — ' + c.fact };
     }) });
     // 4 科学
-    S.push({ name: '科学の 試練', icon: '🔬', qs: shuffle(MAIN_STORY.science).slice(0, 3).map(([q, o]) => { const opts = shuffle(o); return { q: q, opts: opts, a: opts.indexOf(o[0]), exp: '答え: ' + o[0] }; }) });
+    S.push({ name: '科学の 試練', icon: '🔬', qs: Fresh.take('ms:sci', MAIN_STORY.science, 3, x => x[0]).map(([q, o]) => { const opts = shuffle(o); return { q: q, opts: opts, a: opts.indexOf(o[0]), exp: '答え: ' + o[0] }; }) });
     // 5 推理 (ブランク団の 団員)
-    const G = WorldChase._gang, m = shuffle(G)[0], others = shuffle(G.filter(g => g !== m)).slice(0, 3), opts = shuffle([m].concat(others));
+    const G = WorldChase._gang, m = Fresh.pick('ms:gang', G, g => g.name), others = shuffle(G.filter(g => g !== m)).slice(0, 3), opts = shuffle([m].concat(others));
     S.push({ name: '推理の 試練', icon: '🕵', qs: [{ q: '目撃情報: 「' + TRAIT.hat[m.hat] + '・' + TRAIT.acc[m.acc] + '・' + TRAIT.cape[m.cape] + '」。この 団員は だれ? (世界追跡の 団員ファイルを 思い出そう)', opts: opts.map(g => g.name), a: opts.indexOf(m), exp: m.name + ' — ' + m.who }] });
     return S;
   }
@@ -308,17 +308,17 @@ const MainStory = (function () {
   function finalQs() {
     const S = [], Q4 = (q, ans, wrong, exp) => { const opts = shuffle([ans].concat(wrong.slice(0, 3))); return { q: q, opts: opts, a: opts.indexOf(ans), exp: exp || '' }; };
     // 1 日本 (県の 手がかり → 県)
-    if (typeof JP_PREF !== 'undefined') S.push({ name: '日本列島の 試練', icon: '🗾', qs: shuffle(JP_PREF).slice(0, 2).map(p => { const c = pick(p.c); return Q4('「' + c[1].split(p.n.replace(/[都道府県]$/, '')).join('〇〇') + '」で 有名な 都道府県は?', p.n, shuffle(JP_PREF.filter(x => x !== p && x.reg === p.reg).map(x => x.n).concat(shuffle(JP_PREF.filter(x => x !== p)).map(x => x.n))).filter((x, i, a) => a.indexOf(x) === i), p.n + ' (' + p.cap + ')'); }) });
+    if (typeof JP_PREF !== 'undefined') S.push({ name: '日本列島の 試練', icon: '🗾', qs: Fresh.take('ms:pref', JP_PREF, 2, p => p.id).map(p => { const c = pick(p.c); return Q4('「' + c[1].split(p.n.replace(/[都道府県]$/, '')).join('〇〇') + '」で 有名な 都道府県は?', p.n, shuffle(JP_PREF.filter(x => x !== p && x.reg === p.reg).map(x => x.n).concat(shuffle(JP_PREF.filter(x => x !== p)).map(x => x.n))).filter((x, i, a) => a.indexOf(x) === i), p.n + ' (' + p.cap + ')'); }) });
     // 2 歴史
-    if (typeof TT_EVENTS !== 'undefined') S.push({ name: '歴史の 試練', icon: '⏳', qs: shuffle(TT_EVENTS).slice(0, 2).map(e => { const near = TT_ERAS.map((x, i) => i).filter(i => i !== e[1]).sort((a, b) => Math.abs(a - e[1]) - Math.abs(b - e[1])).slice(0, 3).map(i => TT_ERAS[i][0] + '時代'); return Q4('「' + e[2] + '」は 何時代?', TT_ERAS[e[1]][0] + '時代', near, (e[0] < 0 ? '紀元前' + (-e[0]) : e[0]) + '年'); }) });
+    if (typeof TT_EVENTS !== 'undefined') S.push({ name: '歴史の 試練', icon: '⏳', qs: Fresh.take('tt:ev', TT_EVENTS, 2, x => x[2]).map(e => { const near = TT_ERAS.map((x, i) => i).filter(i => i !== e[1]).sort((a, b) => Math.abs(a - e[1]) - Math.abs(b - e[1])).slice(0, 3).map(i => TT_ERAS[i][0] + '時代'); return Q4('「' + e[2] + '」は 何時代?', TT_ERAS[e[1]][0] + '時代', near, (e[0] < 0 ? '紀元前' + (-e[0]) : e[0]) + '年'); }) });
     // 3 暗号
     if (typeof CodeLab !== 'undefined') S.push({ name: '暗号の 試練', icon: '🔐', qs: ['seq2', 'caesar'].map(k => { const P = CodeLab._gen[k](); return { q: P.title + ': ' + P.q.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), opts: P.opts, a: P.ans, exp: P.exp }; }) });
     // 4 ニュース
     if (typeof NewsDetective !== 'undefined') S.push({ name: 'ニュースの 試練', icon: '📰', qs: ['fact', 'cor'].map(k => { const P = NewsDetective._gen[k](); return { q: P.title + ': ' + P.q.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), opts: P.opts, a: P.ans, exp: P.exp }; }) });
     // 5 法律
-    if (typeof KC_QUIZ !== 'undefined') S.push({ name: '法律の 試練', icon: '⚖', qs: shuffle(KC_QUIZ).slice(0, 2).map(r => Q4(r[0], r[1], [r[2], r[3], r[4]], r[5])) });
+    if (typeof KC_QUIZ !== 'undefined') S.push({ name: '法律の 試練', icon: '⚖', qs: Fresh.take('kc', KC_QUIZ, 2, r => r[0]).map(r => Q4(r[0], r[1], [r[2], r[3], r[4]], r[5])) });
     // 6 英語 (準1級 大問1)
-    const E = shuffle(typeof EIKEN_P1_PART1 !== 'undefined' ? EIKEN_P1_PART1 : (typeof EIKEN_G2_PART1 !== 'undefined' ? EIKEN_G2_PART1 : [])).slice(0, 3);
+    const E = Fresh.take('ms:p1', typeof EIKEN_P1_PART1 !== 'undefined' ? EIKEN_P1_PART1 : (typeof EIKEN_G2_PART1 !== 'undefined' ? EIKEN_G2_PART1 : []), 3, x => x.q);
     S.push({ name: '英語の 試練 (準1級)', icon: '🔤', qs: E.map(it => ({ q: it.q, opts: it.options, a: it.answer, exp: it.exp || '' })) });
     return S;
   }

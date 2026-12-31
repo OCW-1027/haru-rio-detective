@@ -185,9 +185,9 @@ const Season3 = (function () {
   // Expert Vocabulary: 準1級 大問1 形式 (SRS)。id = null なら 開いた 事件 全部から 10問
   const exPool = () => S3.cases.filter(c => D().seen[c.id]).reduce((a, c) => a.concat((c.cz || []).map((x, i) => c.id + ':' + i)), []);
   function cloze(id) {
-    const d = D(), now = Date.now(), pool = id ? C(id).cz.map((x, i) => id + ':' + i) : exPool(), rk = k => { const r = d.cz[k]; return !r ? 1 : r[1] <= now ? (r[3] ? 0 : 2) : 3; };
+    const d = D(), now = Date.now(), pool = id ? C(id).cz.map((x, i) => id + ':' + i) : exPool();
     if (!pool.length) return home('Open your first case, and its vocabulary questions will appear here.');
-    const L = id ? shuffle(pool) : shuffle(pool).sort((a, b) => rk(a) - rk(b)).slice(0, 10); let i = 0, ok = 0; const ng = [];
+    const due = k => d.cz[k] && d.cz[k][1] <= now, L = id ? shuffle(pool) : Fresh.mix('s3:cz', [[pool.filter(k => !d.cz[k]), .5], [pool.filter(k => due(k) && d.cz[k][3]), .3], [pool.filter(k => due(k) && !d.cz[k][3]), .2]], 10); let i = 0, ok = 0; const ng = [];
     const step = () => {
       if (i >= L.length) { save(); return show(head('📝 Expert Vocabulary', id) + '<div class="s3-res"><div class="s3-big">' + (ok === L.length ? '🏆' : ok >= L.length * 0.7 ? '🎉' : '💪') + '</div><b>' + ok + ' / ' + L.length + '</b><p>Questions come back after 1, 3, 7, and 14 days.</p></div>' + (ng.length ? '<div class="ms-boxw"><b>Review these</b><ul class="s3-chk">' + ng.map(x => '<li><b>' + esc(x[1].split('|')[0]) + '</b> — ' + esc(x[2]) + '</li>').join('') + '</ul></div>' : '') + '<button class="ms-pri" id="s3Ag">Again</button><button class="ms-pri sub" id="s3Bk">Back</button>', () => { $('s3Ag').onclick = () => { snd('click'); cloze(id); }; $('s3Bk').onclick = () => { snd('click'); id ? caseHub(id) : home(); }; }); }
       const [cid, n] = L[i].split(':'), x = C(cid).cz[+n], W = x[1].split('|'), O = shuffle(W);
@@ -307,7 +307,7 @@ const Season3 = (function () {
   function wordRoom() {
     const all = allWords(), w = D().w, m = all.filter(x => (w[x.split('|')[0]] || [0])[0] >= 3).length, due = dueWords();
     show(head('🔤 Word Room') + '<div class="s3-res"><b>' + m + ' / ' + all.length + ' words learned</b><p>' + (due.length ? due.length + ' words are waiting for review.' : 'Words come back after 1, 3, 7, and 14 days.') + '</p></div><button class="ms-pri" id="s3Rv">' + (due.length ? '🔁 Review today\'s words' : '🎲 Practice 10 words') + '</button>' + S3.cases.filter(c => D().seen[c.id]).map(c => '<button class="ms-pri sub" data-c="' + c.id + '">' + c.icon + ' ' + c.city + ' (' + c.words.length + ')</button>').join(''), r => {
-      $('s3Rv').onclick = () => { snd('click'); const rank = shuffle(all).sort((a, b) => (w[a.split('|')[0]] || [0])[0] - (w[b.split('|')[0]] || [0])[0]); wordQuiz((due.length ? shuffle(due) : rank).slice(0, 10)); };
+      $('s3Rv').onclick = () => { snd('click'); const en = x => x.split('|')[0], bx = x => (w[en(x)] || [0])[0]; wordQuiz(Fresh.mix('s3:w', [[due, .6], [all.filter(x => !w[en(x)]), .3], [all.filter(x => w[en(x)] && bx(x) < 3), .1]], 10, en)); };
       r.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { snd('click'); wordList(C(b.dataset.c)); });
     }); top();
   }
@@ -334,7 +334,7 @@ const Season3 = (function () {
   function lies(final) {
     hush(); const seen = D().seen, names = { london: 3, paris: 3, nairobi: 4, cairo: 4, amsterdam: 4, reykjavik: 5 };   // 出す 順は データの 並び (事件ごと)
     let pool = S3.lies; if (!final) { let n = 0; PT(1).forEach(c => { if (seen[c.id]) n += names[c.id]; }); if (n < 6) n = 6; pool = doneN(1) === 6 ? S3.lies : S3.lies.slice(0, n).concat(S3.lies.slice(23, 25)); }
-    const L = shuffle(pool).slice(0, Math.min(10, pool.length)); let i = 0, ok = 0, life = 3; const ng = [];
+    const L = Fresh.take('s3:lie', pool, 10, x => x[0]); let i = 0, ok = 0, life = 3; const ng = [];
     const step = () => {
       if (final && life <= 0) return talk(S3.finalLose, 'The Echo', LIB(), null, () => home('Read the case files again and come back. You can do it!'), FIN_W);
       if (i >= L.length) return final ? win() : result();
@@ -363,7 +363,7 @@ const Season3 = (function () {
   }
   // Find the Wrong Line: 英語の 計算の 中から 最初に まちがえた 行を さがす (Part 2 の 最終決戦 と 練習)
   function wrongLine(final) {
-    hush(); const L = shuffle(S3.p2.wrong).slice(0, 10); let i = 0, ok = 0, life = 3; const ng = [];
+    hush(); const L = Fresh.take('s3:wrong', S3.p2.wrong, 10, x => JSON.stringify(x)); let i = 0, ok = 0, life = 3; const ng = [];
     const step = () => {
       if (final && life <= 0) return talk(S3.p2.finalLose, 'The Tally', LIB(), null, () => home('Check slowly: the question, the units, and the last line. Then try again!'), FIN2_W);
       if (i >= L.length) {

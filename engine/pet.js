@@ -8,7 +8,7 @@
  */
 const Pet = (function () {
   const C = Coin, FR = C.FR, SP = PetArt.SP, FORM = PetArt.FORM, STEP = [1, 4, 11, 23, 38], STN = ['たまご', '赤ちゃん', 'こども', 'わかもの', 'おとな'], NEXT_EGG = 10;
-  const $ = id => document.getElementById(id), rnd = n => Math.floor(Math.random() * n), pick = a => a[rnd(a.length)], shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const $ = id => document.getElementById(id), rnd = n => Math.floor(Math.random() * n), pick = a => Fresh.any(a), shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const esc = s => escapeHtml(String(s)), snd = t => { try { sfx(t); } catch (e) {} }, clamp = v => Math.max(0, Math.min(100, v)), save = C.save;
   function D() { const d = C.D(); ['item', 'food', 'ate', 'forms', 'card', 'best'].forEach(k => { d[k] = d[k] || {}; }); d.old = d.old || []; d.furn = d.furn || []; d.room = d.room || 'lib'; d.item.lib = 1; return d; }
   const cur = () => D().cur;

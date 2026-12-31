@@ -236,7 +236,7 @@ const EikenInterview = (function () {
   // ================= 進行 =================
   function begin(c) {
     stop();
-    st = { c: c, ans: {}, sec: {}, peek: 0, free: shuffle(EIKEN_INTERVIEW.free)[0] };
+    st = { c: c, ans: {}, sec: {}, peek: 0, free: Fresh.pick('iv:free', EIKEN_INTERVIEW.free, x => JSON.stringify(x)) };
     const t = 'Hello. My name is Ms. Green. May I have your name, please? ... Thank you, ' + NAME + '. Please have a seat.';
     screen(0, t, '<div class="ek-box ek-center"><p>面接室に 入ったよ。あいさつを してから 始めよう。<br><span class="ek-small">本番では 入室・あいさつ・態度も 評価されます (アティチュード 3点)。</span></p><button class="ek-primary" id="ivGo">はじめる</button></div>', true);
     api.speak(t, 'W');

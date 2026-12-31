@@ -134,8 +134,13 @@ const IndianMath = (function () {
     if (!pool.length) pool = IM.T.filter(t => t.course === 'kihon');
     const w = pool.map(t => { const r = tr(t.id); return Math.max(1, 1 + r.ng * 2 - r.ok * 0.3 + (3 - r.stars)); });
     const tot = w.reduce((a, b) => a + b, 0);
-    runSet({ mode: 'rev', n: 10, title: '📅 今日の 復習', pick: () => { let x = Math.random() * tot; for (let i = 0; i < pool.length; i++) { x -= w[i]; if (x <= 0) return [pool[i], Math.random() < 0.6 ? 2 : 1]; } return [pool[0], 1]; } });
+    const last = [], draw = () => { let x = Math.random() * tot, k = 0; while (k < pool.length - 1 && (x -= w[k]) > 0) k++; return k; };
+    runSet({ mode: 'rev', n: 10, title: '📅 今日の 復習', pick: () => {   // 直前の 数問と ちがう ワザを 出す
+      let k = draw(); for (let s = 0; s < 20 && last.indexOf(k) >= 0; s++) k = draw();
+      last.push(k); while (last.length > Math.min(4, Math.floor(pool.length / 2))) last.shift(); return [pool[k], Math.random() < 0.6 ? 2 : 1];
+    } });
   }
+  const imMake = (t, lv) => Fresh.gen(() => t.make(t.rand(lv)), x => t.id + x.q);   // 最近と 同じ 数字は 作り直す
   function runSet(cfg) {
     stop();
     run = { cfg: cfg, i: 0, ok: 0, times: [], wrong: [] };
@@ -144,7 +149,7 @@ const IndianMath = (function () {
   function nextQ() {
     const R0 = run; if (!R0) return;
     if (R0.i >= R0.cfg.n) return setResult();
-    const [t, lv] = R0.cfg.pick(), ex = t.make(t.rand(lv));
+    const [t, lv] = R0.cfg.pick(), ex = imMake(t, lv);
     R0.cur = { t: t, ex: ex, t0: Date.now() };
     let h = head(esc(R0.cfg.title), true);
     h += '<div class="im-prog"><div style="width:' + (R0.i / R0.cfg.n * 100) + '%"></div></div><div class="im-qno">' + (R0.i + 1) + ' / ' + R0.cfg.n + (R0.cfg.mode === 'rev' ? ' ・ ' + t.icon + ' ' + esc(t.name) : '') + '</div>';
@@ -200,7 +205,7 @@ const IndianMath = (function () {
     run = S;
     const ask = () => {
       if (run !== S) return;
-      const ex = t.make(t.rand(1)); S.cur = { ex: ex, done: false };
+      const ex = imMake(t, 1); S.cur = { ex: ex, done: false };
       let h = head('⏱ 60秒 — ' + esc(t.name), true);
       h += '<div class="im-spr"><div class="im-clock" id="imClock"></div><div class="im-sc">⭕ <b>' + S.ok + '</b> ・ ✗ ' + S.ng + '</div></div>';
       h += '<div class="im-box im-center"><div class="im-q big">' + esc(ex.q) + (t.ans === 'num' ? ' =' : '') + '</div><div id="imFb"></div>' + inputHTML(t) + '</div>';
@@ -244,7 +249,7 @@ const IndianMath = (function () {
   function exam(cid) {
     stop();
     const c = course(cid), E = c.exam, list = IM.T.filter(t => t.course === cid), qs = [];
-    for (let i = 0; i < E.n; i++) { const t = list[i % list.length]; qs.push({ t: t, ex: t.make(t.rand(Math.random() < 0.6 ? 2 : 1)) }); }
+    for (let i = 0; i < E.n; i++) { const t = list[i % list.length]; qs.push({ t: t, ex: imMake(t, Math.random() < 0.6 ? 2 : 1) }); }
     for (let i = qs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [qs[i], qs[j]] = [qs[j], qs[i]]; }
     const X = { c: c, qs: qs, i: 0, ans: [], end: Date.now() + E.sec * 1000 };
     run = X;
