@@ -318,7 +318,7 @@ const Eiken = (function () {
       const ok = opts[+b.dataset.k] === w;
       root.querySelectorAll('.ek-opt').forEach((x, k) => { x.disabled = true; if (opts[k] === w) x.classList.add('ok'); });
       if (!ok) b.classList.add('ng');
-      sfx(ok ? 'unlock' : 'wrong'); if (typeof Study !== 'undefined') Study.log('eiken', ok, 'vocab'); 
+      sfx(ok ? 'unlock' : 'wrong'); if (typeof Study !== 'undefined') Study.log('eiken', ok, 'vocab'); if (ok) try { Coin.word(); } catch (x) {}
       const d = data(), cur = d.srs[key] || [0, 0];   // 画面を 作った あとに 記録が 読み直されても 正しい 所に 書く
       if (vq.mode === 'quiz') {
         // クイズの まちがいは 「すぐ 復習」に 回すだけ (箱は 下げない → 覚えた 記録が クイズで 消えない)
@@ -336,6 +336,25 @@ const Eiken = (function () {
       document.getElementById('ekNext').onclick = () => { vq.i++; vocabQ(); };
     });
   }
+
+  // ---------- コラドンの「ことばの 森」(engine/pet-word.js) から ----------
+  // 道場の トレーニングと 同じ 記録・同じ 決まり。復習の 日が まだの 単語は 正解しても 段を 上げない (1日に 何回も やって 段だけ 進むのを ふせぐ)
+  function wordMark(lv, en, ok) {
+    const d = data(), key = lv + ':' + en, cur = d.srs[key], t = Date.now();
+    if (!cur) { d.newDay.n = (d.newDay.n || 0) + 1; const v = d.newDay.by[lv] || (d.newDay.by[lv] = { n: 0, bonus: 0 }); v.n++; d.srs[key] = ok ? [1, dueIn(BOX_DAYS[1])] : [0, t]; }
+    else if (!ok) d.srs[key] = [cur[0] >= MASTER_BOX ? cur[0] - 1 : 0, t];
+    else if (cur[1] <= t) { const nb = Math.min(cur[0] + 1, BOX_DAYS.length - 1); d.srs[key] = [nb, dueIn(BOX_DAYS[nb])]; }
+    save();
+  }
+  // 1回分: 新しい 単語 5 (復習が たまって いる 日は 4) + 復習 7〜9。直前に 出た 単語は 出さない
+  function wordPick(lv) {
+    const e = data(), t = Date.now(), all = wordList(lv), id = 'voc:' + lv, en = w => w.en, R = w => e.srs[lv + ':' + w.en], RC = new Set(Fresh._ring(id).slice(-25)), O = L => Fresh.order(id, L, en).filter(w => !RC.has(w.en));
+    const due = all.filter(w => R(w) && R(w)[1] <= t), many = due.length > 40, bad = O(due.filter(w => R(w)[0] === 0)).slice(0, 3), old = O(due.filter(w => R(w)[0] > 0)).slice(0, (many ? 9 : 7) - bad.length), rv = bad.concat(old);
+    const nw = byPos(Fresh.order(id, all.filter(w => !R(w)), en), many ? 4 : rv.length < 3 ? 7 : 5);
+    if (rv.length + nw.length < 10) O(all.filter(w => R(w) && rv.indexOf(w) < 0)).slice(0, 10 - rv.length - nw.length).forEach(w => rv.push(w));
+    Fresh.mark(id, nw.concat(rv), en); return { nw: nw, rv: rv };
+  }
+  function setLv(v) { level = v === 'p1' ? 'p1' : 'g2'; data().lv = level; save(); }
 
   // ---------- 単語リスト ----------
   function wlist() {
@@ -1096,5 +1115,5 @@ const Eiken = (function () {
     k1 = true; P1SET().forEach(q => out.push(['N', q.q.replace('( )', q.options[q.answer])])); k1 = false;
     level = keep; return out;
   }
-  return { open: open, stop: stopAll, _mk: () => mk, _speechTexts: speechTexts, _speak: speak, _vocabStats: vocabStats, _wordList: wordList };
+  return { open: open, stop: stopAll, _mk: () => mk, _speechTexts: speechTexts, _speak: speak, _vocabStats: vocabStats, _wordList: wordList, _wordMark: wordMark, _wordPick: wordPick, _setLv: setLv };
 })();

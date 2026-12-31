@@ -357,6 +357,8 @@
    "data/nankan-math.js",
    "data/nankan-sci.js",
    "data/nankan-word.js",
+   "data/juken-add.js",
+   "data/jikken-add.js",
    "data/nankan-dm.js",
    "engine/juken-plus.js",
    "engine/gate.js"
@@ -377,6 +379,7 @@
    "data/pet-data.js",
    "engine/pet-care.js",
    "engine/pet-grow.js",
+   "engine/pet-word.js",
    "engine/pet.js"
   ]
  },

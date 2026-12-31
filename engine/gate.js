@@ -19,7 +19,13 @@
   let bad = [];
   function wrap(m, id, k) { const f = m.onAns; m.re = null; m.onAns = ok => { f(ok); if (!ok && !bad.some(b => b[0] === id && b[1] === k)) bad.push([id, k]); }; return m; }
   function dai(id) { const d = Fresh.pick('dm:' + id, near(id, X.DM(id), 1), x => x.id); return X.dmItems(id, d).map(m => wrap(m, id, 'dm:' + d.id)); }
-  function make(p) { const P = plan(p); let o = []; ['nm', 'ns', 'nj', 'no'].forEach((id, i) => { if (P[i]) o = o.concat(take(id, P[i])); }); if (P[4]) o = o.concat(dai('nm')); if (P[5]) o = o.concat(dai('ns')); return o; }
+  function make(p) { const P = plan(p); let o = []; ['nm', 'ns', 'nj', 'no'].forEach((id, i) => { if (P[i]) o = o.concat(take(id, P[i])); }); if (P[4]) o = o.concat(dai('nm')); if (P[5]) o = o.concat(dai('ns')); return o.concat(words(enN())); }
+  // 英単語: ことばの 森・英検 道場で 出会った 単語から (20語 以上 出会って いる とき)
+  const EN = { 2: 5, 3: 8 }, enN = () => { const s = ((State.v2 || {}).eiken || {}).srs || {}; return Object.keys(s).length >= 20 ? EN[Coin.lvl()] || 0 : 0; };
+  function words(n) {
+    if (!n || !Pack.ready('eiken')) return []; const S = State.v2.eiken.srs, A = Object.keys(S).map(k => { const i = k.indexOf(':'), l = k.slice(0, i), w = Eiken._wordList(l).find(x => x.en === k.slice(i + 1)); return w && { l: l, w: w }; }).filter(Boolean);
+    return Fresh.take('gate:en', A, n, x => x.w.en).map((x, j) => { const w = x.w, f = j % 2 ? 'en' : 'ja', O = [w[f]]; shuffle(Eiken._wordList(x.l).filter(y => y.pos === w.pos)).forEach(y => { if (O.length < 4 && O.indexOf(y[f]) < 0 && y.ja !== w.ja && y.en !== w.en) O.push(y[f]); }); return { q: j % 2 ? '「' + w.ja + '」を 英語で 言うと?' : '「' + w.en + '」の 意味は?', opts: O, exp: w.en + ' = ' + w.ja, tag: '🔤 英単語', cat: 'english', onAns: ok => { Eiken._wordMark(x.l, w.en, ok); if (ok) Coin.word(); } }; });
+  }
   const count = P => P[0] + P[1] + P[2] + P[3], art = (p, mood, z) => PetArt.draw({ sp: (p.kd !== 'mix' && PetArt.SP[p.kd]) || p.sp || PetArt.SP.kd, st: p.st, form: p.st === 4 ? p.form : '', eq: p.st >= 2 ? p.eq : {}, mood: mood }, z || 130);
   const toPet = () => Pack.need('pet', () => Pet.open());
 
@@ -31,14 +37,14 @@
     if (Coin.lvl() === 1 || done) h += '<p><b>' + (done ? '合格 ずみ! ' : '「ふつう」コースでは 試験は ありません。') + '</b></p></div><button class="jk-primary" id="jkPet">' + nm + 'の ところへ</button>';
     else if (need > 0) h += '<p>「ちしきの 実」が あと <b>' + need + 'こ</b> たまると 受けられます。</p></div><button class="jk-primary" data-go="nk">🏔️ 難関中 チャレンジで 練習</button><button class="jk-secondary" id="jkPet">' + nm + 'の ところへ</button>';
     else {
-      h += '<p>「見て いて! ぼくも がんばる!」</p></div><div class="jk-card"><div class="jk-ft">試験の 内容</div><table class="jk-tbl"><tr><td style="white-space:nowrap">問題</td><td>' + [['算数', P[0]], ['理科', P[1]], ['国語', P[2]], ['社会', P[3]]].filter(x => x[1]).map(x => x[0] + ' ' + x[1]).join('・') + (P[4] ? ' + 算数の 大問' : '') + (P[5] ? ' + 理科の 大問' : '') + '</td></tr><tr><td style="white-space:nowrap">合格</td><td><b>' + Math.round(P[6] * 100) + '%</b> 以上</td></tr><tr><td style="white-space:nowrap">時間</td><td>制限 なし。紙に 図や 式を 書いて よい</td></tr><tr><td style="white-space:nowrap">受験票</td><td>' + (paid ? 'この 試験の 分は もう 出した' : '🎫 1まい (いま ' + tk + 'まい)') + '</td></tr></table><p class="jk-note">落ちても、実も ' + nm + 'も そのまま。まちがえた 型を 直せば、すぐに もう一度 受けられます。</p></div>';
+      h += '<p>「見て いて! ぼくも がんばる!」</p></div><div class="jk-card"><div class="jk-ft">試験の 内容</div><table class="jk-tbl"><tr><td style="white-space:nowrap">問題</td><td>' + [['算数', P[0]], ['理科', P[1]], ['国語', P[2]], ['社会', P[3]]].filter(x => x[1]).map(x => x[0] + ' ' + x[1]).join('・') + (P[4] ? ' + 算数の 大問' : '') + (P[5] ? ' + 理科の 大問' : '') + (enN() ? ' + 英単語 ' + enN() : '') + '</td></tr><tr><td style="white-space:nowrap">合格</td><td><b>' + Math.round(P[6] * 100) + '%</b> 以上</td></tr><tr><td style="white-space:nowrap">時間</td><td>制限 なし。紙に 図や 式を 書いて よい</td></tr><tr><td style="white-space:nowrap">受験票</td><td>' + (paid ? 'この 試験の 分は もう 出した' : '🎫 1まい (いま ' + tk + 'まい)') + '</td></tr></table><p class="jk-note">落ちても、実も ' + nm + 'も そのまま。まちがえた 型を 直せば、すぐに もう一度 受けられます。</p></div>';
       if (fix) h += '<div class="jk-card jk-tip"><span>🔧</span><div><b>まず 直しを しよう (' + fix + '型)</b><p>前の 試験で まちがえた 型を、数字を かえて 練習します。終わると 試験を 受けられます。</p></div></div><button class="jk-primary" data-go="gfix">🔧 直しを 始める</button>';
       else if (!paid && tk < 1) h += '<div class="jk-card jk-tip"><span>🎫</span><div><b>受験票が ありません</b><p>毎日の「大問」の ミッションを やりとげると 1まい もらえます。</p></div></div><button class="jk-primary" data-go="dmq:nm.*">📚 大問に ちょうせん</button>';
       else h += '<button class="jk-primary" id="jkEx">📜 試験を 始める</button>';
       h += '<button class="jk-secondary" data-go="nk">🏔️ 先に 練習する</button>';
     }
     const E = (d.exl || []).slice(-6).reverse(); if (E.length) h += '<div class="jk-card"><div class="jk-ft">これまでの 試験</div><table class="jk-tbl">' + E.map(e => '<tr><td>' + new Date(e[0]).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' }) + '</td><td>' + NM[e[1]] + '</td><td>' + e[2] + ' / ' + e[3] + '</td><td>' + (e[4] ? '🌸 合格' : '直し') + '</td></tr>').join('') + '</table></div>';
-    show(h, () => { const a = $('jkPet'), b = $('jkEx'); if (a) a.onclick = () => { snd('click'); toPet(); }; if (b) b.onclick = () => { snd('chime'); if (!paid) { d.tk = tk - 1; p.gp = g; } save(); run(); }; });
+    show(h, () => { const a = $('jkPet'), b = $('jkEx'); if (a) a.onclick = () => { snd('click'); toPet(); }; if (b) b.onclick = () => { snd('chime'); if (!paid) { d.tk = tk - 1; p.gp = g; } save(); Pack.need('eiken', run); }; });
   }
   let last = null;
   function run() {

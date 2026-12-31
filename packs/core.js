@@ -30191,7 +30191,7 @@ const Coin = (function () {
   const GRP = { math: ['math', 'mathw', 'indian'], sci: ['science', 'lab', 'weather'], eng: ['eiken', 'english'], jp: ['jp', 'kanken', 'lit'], soc: ['soc', 'geo', 'hist', 'money', 'biz', 'chase'] };
   const FR = { math: ['🫐', 'さんすうの 実', '算数', '#3a7ad0'], sci: ['🥝', 'りかの 実', '理科', '#3f9a4a'], jp: ['🍒', 'こくごの 実', '国語', '#d0453a'], soc: ['🍊', 'しゃかいの 実', '社会', '#e0822a'], eng: ['🍇', 'えいごの 実', '英語', '#7a4fc0'], free: ['🌈', 'にじの 実', 'すきな 教科', '#d05aa0'] };
   const ALL_BONUS = 40, ONE_BONUS = 20, FULL = 50;   // FULL: 同じ 教科で この 数を こえたら コインは 半分
-  const LV = { 1: ['ふつう', 10, 10, 10, 0], 2: ['難関', 10, 15, 20, 6], 3: ['最難関', 20, 20, 30, 12] };   // [名前, 難問 (算・理), 復習, 英語, 大問の 小問]
+  const LV = { 1: ['ふつう', 10, 10, 10, 0, 20], 2: ['難関', 10, 15, 20, 6, 30], 3: ['最難関', 20, 20, 30, 12, 45] };   // [名前, 難問 (算・理), 復習, 英語, 大問の 小問, 英単語]
   const lvl = () => { const d = D(); return LV[d.lvl] ? d.lvl : 2; };
   const today = () => Study.today();
   const grpOf = a => Object.keys(GRP).find(g => GRP[g].indexOf(a) >= 0) || 'etc';
@@ -30210,10 +30210,11 @@ const Coin = (function () {
     if (a == null || b == null) return k % 2 ? 'math' : 'sci';
     const w = a <= b ? 'math' : 'sci'; return k % 3 === 2 ? (w === 'math' ? 'sci' : 'math') : w;
   }
-  function make(v) { const L = LV[v], w = weakOf(), x = ['eng', 'jp', 'eng', 'soc'][dayNo() % 4]; return v === 1 ? [[w, 10, 0, 0], ['review', 10, 0, 0], [x, 10, 0, 0]] : [['h' + w, L[1], 0, 0], ['review', L[2], 0, 0], x === 'eng' ? ['eng', L[3], 0, 0] : ['h' + x, L[1] + 2, 0, 0], ['dm', L[4], 0, 0]]; }
+  function make(v) { const L = LV[v], w = weakOf(), x = ['eng', 'jp', 'eng', 'soc'][dayNo() % 4]; const wd = ['word', L[5], 0, 0]; return v === 1 ? [[w, 10, 0, 0], ['review', 10, 0, 0], [x, 10, 0, 0], wd] : [['h' + w, L[1], 0, 0], ['review', L[2], 0, 0], x === 'eng' ? ['eng', L[3], 0, 0] : ['h' + x, L[1] + 2, 0, 0], ['dm', L[4], 0, 0], wd]; }
   function day() {
     const d = D(), t = today(), v = lvl(); let o = d.days[t];
     if (o && (o.v || 1) !== v && !o.b && o.m.every(m => !m[2] && !m[3])) o.m = make(v), o.v = v;   // まだ 始めて いない 日は 新しい むずかしさに 直す
+    if (o && !o.b && !o.m.some(m => m[0] === 'word')) o.m.push(['word', o.lt ? 3 : LV[v][5], 0, 0]);   // 英単語 ミッションが なかった 日の 記録に 足す
     if (!o) {
       o = d.days[t] = { e: 0, ar: {}, m: make(v), b: 0, v: v };
       const ks = Object.keys(d.days).sort(); while (ks.length > 90) delete d.days[ks.shift()];
@@ -30231,11 +30232,12 @@ const Coin = (function () {
     hjp: { t: '難関 国語 10問 正解', s: '「難関中 国語」の 問題だけ 数える', go: () => juken('cday:nj') },
     hsoc: { t: '難関 社会 10問 正解', s: '「難関中 社会」の 問題だけ 数える', go: () => juken('cday:no') },
     dm: { t: '大問の 小問 10問 正解', s: '(1)(2)(3)… が つながる 入試の 形。進化の 試験の 受験票が もらえる', go: () => juken('dmq:' + (dayNo() % 2 ? 'nm' : 'ns') + '.*') },
+    word: { t: '英単語 10問 正解', s: '「ことばの 森」で なかまに 教えよう (英検 道場の 単語も 数える)', go: () => Pack.need(['pet', 'eiken'], () => Pet.open(D().cur ? 'word' : 'home')) },
     review: { t: '復習 10問 正解', s: 'まちがえた 問題に もう一度。復習が ない日は うっかり チェック', go: () => Pack.need('juken', () => Juken.open(Juken._due() ? 'mix' : 'kc')) },
   };
   const juken = v => Pack.need('juken', () => Juken.open(v));
   const TK = ['🎫', '受験票', '進化の 試験', '#c0504a'];
-  const fruitOf = k => (k === 'review' ? 'free' : k[0] === 'h' ? k.slice(1) : k), prize = k => (k === 'dm' ? TK : FR[fruitOf(k)]);
+  const fruitOf = k => (k === 'review' ? 'free' : k === 'word' ? 'eng' : k[0] === 'h' ? k.slice(1) : k), prize = k => (k === 'dm' ? TK : FR[fruitOf(k)]);
   const title = m => M[m[0]].t.replace('10問', m[1] + '問');
 
   // ───── 右下の 小さな お知らせ ─────
@@ -30267,6 +30269,7 @@ const Coin = (function () {
   }
   // 難関中の 問題・大問の 正解 (engine/juken-plus.js から): コイン +2 と 難関ミッション
   function hard(k) { if (k !== 'dm') add(2); step(k === 'dm' ? 'dm' : 'h' + k, 1); }
+  const word = () => step('word', 1);   // 英単語の 正解 (ことばの 森・英検 道場の 単語)
   // 復習の 正解: was = 前に まちがえた 問題を 直せた → コイン +1 (合わせて 3)
   function review(was) { if (was) add(2, true); step('review', 1); }
   // いそがしい日: のこりの ミッションを 3問に (週に 2回まで)
@@ -30276,7 +30279,7 @@ const Coin = (function () {
   const fruits = () => { const f = D().fr; return Object.keys(FR).reduce((a, k) => a + f[k], 0); };
   function missionHtml() { return day().m.map((m, i) => { const f = prize(m[0]), p = Math.round(m[2] / m[1] * 100); return '<button class="cm-row' + (m[3] ? ' done' : '') + '" data-cm="' + i + '" style="--c:' + f[3] + '"><span class="cm-f">' + f[0] + '</span><span class="cm-t"><b>' + title(m) + '</b><small>' + (m[3] ? 'クリア! ' + f[1] + ' ゲット' : M[m[0]].s) + '</small><i class="cm-b"><i style="width:' + p + '%"></i></i></span><em>' + (m[3] ? '✅' : m[2] + '/' + m[1]) + '</em></button>'; }).join(''); }
   function bindMissions(root) { root.querySelectorAll('[data-cm]').forEach(b => b.onclick = () => { sfx('click'); M[day().m[+b.dataset.cm][0]].go(); }); }
-  return { D: D, add: add, spend: spend, hit: hit, hard: hard, lvl: lvl, LV: LV, review: review, day: day, light: light, lightLeft: () => 2 - week()[1], streak: streak, fruits: fruits, FR: FR, M: M, title: title, missionHtml: missionHtml, bindMissions: bindMissions, toast: toast, save: save, grpOf: grpOf, dayNo: dayNo };
+  return { D: D, add: add, spend: spend, hit: hit, hard: hard, word: word, lvl: lvl, LV: LV, review: review, day: day, light: light, lightLeft: () => 2 - week()[1], streak: streak, fruits: fruits, FR: FR, M: M, title: title, missionHtml: missionHtml, bindMissions: bindMissions, toast: toast, save: save, grpOf: grpOf, dayNo: dayNo };
 })();
 
 ;
