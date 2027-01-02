@@ -202,7 +202,7 @@ const NewsDetective = (function () {
   function step() {
     const r = run, c = CASES[r.ci]; top();
     if (r.i >= c.steps.length) {
-      const st = r.miss === 0 ? 3 : r.miss <= 1 ? 2 : 1, d = data(); d.cleared[c.id] = Math.max(d.cleared[c.id] || 0, st); save();
+      const st = r.miss === 0 ? 3 : r.miss <= 1 ? 2 : 1, d = data(); d.cleared[c.id] = Math.max(d.cleared[c.id] || 0, st); save(); Power.clear('ndet', 'yomi');
       try { if (typeof triggerConfetti === 'function') triggerConfetti(); } catch (e) {}
       sound('chime');
       area().innerHTML = header('🗞 事件 解決!', esc(c.title), 'cases') + '<div class="nd-hero"><img src="' + SP + 'koradon_greet_01.webp" alt=""><div class="nd-say"><b>コラドン:</b> ブランク団の フェイクニュースを 全部 見ぬいた! 町の 人たちも 正しい 情報を 知る ことが できたぞ。</div></div><div class="nd-res">' + '⭐'.repeat(st) + '<span class="off">' + '☆'.repeat(3 - st) + '</span><div>まちがい ' + r.miss + '回</div></div><button class="nd-go" data-go="cases">事件ファイルへ</button>';

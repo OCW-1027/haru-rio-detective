@@ -27,6 +27,7 @@
    "engine/story.js",
    "engine/audio.js",
    "engine/study-log.js",
+   "engine/power.js",
    "engine/coin.js",
    "engine/pet-art.js",
    "engine/writing.js",
@@ -361,7 +362,8 @@
    "data/jikken-add.js",
    "data/nankan-dm.js",
    "engine/juken-plus.js",
-   "engine/gate.js"
+   "engine/gate.js",
+   "engine/school.js"
   ],
   "world": [
    "data/world-map.js",
@@ -380,6 +382,7 @@
    "engine/pet-care.js",
    "engine/pet-grow.js",
    "engine/pet-word.js",
+   "engine/pet-exam.js",
    "engine/pet.js"
   ]
  },

@@ -186,7 +186,7 @@ const WeatherChallenge = (function () {
     area().innerHTML = h; bindHead();
     bindForm(dt, p => {
       const pr = dayRec(dt.main, target);
-      data().preds.push({ city: cityId, date: target, wx: p.wx, tmax: p.tmax, tmin: p.tmin, pro: pr ? { wx: pr.wx, tmax: Math.round(pr.tmax), tmin: Math.round(pr.tmin) } : null, made: new Date().toISOString() });
+      Power.clear('wxc', 'earth'); data().preds.push({ city: cityId, date: target, wx: p.wx, tmax: p.tmax, tmin: p.tmin, pro: pr ? { wx: pr.wx, tmax: Math.round(pr.tmax), tmin: Math.round(pr.tmin) } : null, made: new Date().toISOString() });
       save();
       area().innerHTML = head('予報 完了') + '<div class="wx-box wx-talk"><img src="' + KORADON + '" alt=""><div><b>コラドン</b><p>予報を 受け付けたよ! ' + jpDate(target) + ' が 終わったら、実際の 天気と 比べて 採点するね。プロの 予報とも 勝負だ!</p></div></div><button class="wx-primary" id="wxHome">もどる</button>';
       bindHead(); document.getElementById('wxHome').onclick = () => home();
@@ -207,7 +207,7 @@ const WeatherChallenge = (function () {
     bindForm(dt, p => {
       const a = dayRec(dt.main, target); if (!a) return;
       const sc = score(p, a);
-      data().done.push({ mode: 'prac', city: cityId, date: target, p: p, a: { wx: a.wx, tmax: a.tmax, tmin: a.tmin }, score: sc }); save();
+      Power.clear('wxc', 'earth'); data().done.push({ mode: 'prac', city: cityId, date: target, p: p, a: { wx: a.wx, tmax: a.tmax, tmin: a.tmin }, score: sc }); save();
       resultView({ mode: 'prac', city: cityId, date: target, p: p, a: a, score: sc, dt: dt, day: day });
     });
   }
@@ -1487,8 +1487,8 @@ const SciLab = (function () {
     const msg = (t, ok) => { const m = $('slRecMsg'); if (m) { m.textContent = t; m.className = ok ? 'ok' : 'ng'; } };
     $('slRecBtn').onclick = () => {
       const n = note(exp);
-      if (n.p == null) { msg('まず 上で 予想を えらぼう'); sfx('wrong'); return; }
-      const r = cur(); if (!r || typeof r === 'string') { msg(r || 'まだ 記録 できないよ'); sfx('wrong'); return; }
+      if (n.p == null) { msg('まず 上で 予想を えらぼう'); sfx('select'); return; }
+      const r = cur(); if (!r || typeof r === 'string') { msg(r || 'まだ 記録 できないよ'); sfx('select'); return; }
       const add = Array.isArray(r) ? r : [r], had = n.rows.map(x => JSON.stringify(x)); if (add.every(x => had.indexOf(JSON.stringify(x)) >= 0)) { msg('同じ 条件は もう 記録したよ'); return; }
       add.forEach(x => n.rows.push(x)); while (n.rows.length > (s.cap || 14)) n.rows.shift(); save(); sfx('click'); msg('記録した! (' + n.rows.length + '件)', 1); renderRec(exp); checkNote(exp); if (s.onRec) s.onRec(n.rows);
     };
@@ -1518,7 +1518,7 @@ const SciLab = (function () {
   function checkNote(exp) {
     const s = NB[exp], n = note(exp), d = data();
     if (d.nb[exp] || n.p == null || n.rows.length < s.need || n.c !== s.con.a) return;
-    d.nb[exp] = 1; save(); sfx('correct'); toast('📒 実験ノート 完成!'); renderRec(exp);
+    d.nb[exp] = 1; save(); sfx('correct'); Power.clear('scilab', (($('pageSciLab') || {}).dataset || {}).fd); toast('📒 実験ノート 完成!'); renderRec(exp);
   }
   function nice(v) { if (!(v > 0)) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; }
   const COLS = ['#d0382a', '#2e6fb8', '#2f8a4f', '#b0742a', '#7a4ab0', '#1a8a8a'];
@@ -1552,7 +1552,7 @@ const SciLab = (function () {
   function head(e) { return '<div class="sl-top"><button class="sl-back" id="slHome">← 実験室</button><b>' + e.icon + ' ' + e.name + '</b><em>' + e.lv + '</em></div>'; }
   const law = body => '<details class="sl-law"><summary>📘 わかった こと (まとめ)</summary>' + body + '</details>';
   // 実験ページの 組み立て: ノート上 → 実験 → 記録 → ミッション → まとめ
-  function page(id, body, lawHtml) { const e = EXPS.find(x => x.id === id); frame(head(e) + nbTop(id) + '<div class="sl-card2"><b class="sl-h">🧪 実験</b>' + body + recBtn() + '</div><div class="sl-nb2" id="slNbRec"></div>' + missions(id) + '<button class="sl-exam" id="slExam"><span>📝</span><b>この 実験の 入試問題に ちょうせん</b><small>数字が 毎回 変わる ・ くわしい 解き方つき</small></button>' + law(lawHtml)); bindHome(); $('slExam').onclick = () => { sfx('click'); stopAnim(); Pack.need(['juken'], () => { showPage('pageJuken'); Juken.go('jx:' + id); }); }; }
+  function page(id, body, lawHtml) { const e = EXPS.find(x => x.id === id), pg = $('pageSciLab'); if (pg) pg.dataset.fd = { 物理: 'phys', 化学: 'chem', 生物: 'bio', 地学: 'earth' }[e.g] || ''; frame(head(e) + nbTop(id) + '<div class="sl-card2"><b class="sl-h">🧪 実験</b>' + body + recBtn() + '</div><div class="sl-nb2" id="slNbRec"></div>' + missions(id) + '<button class="sl-exam" id="slExam"><span>📝</span><b>この 実験の 入試問題に ちょうせん</b><small>数字が 毎回 変わる ・ くわしい 解き方つき</small></button>' + law(lawHtml)); bindHome(); $('slExam').onclick = () => { sfx('click'); stopAnim(); Pack.need(['juken'], () => { showPage('pageJuken'); Juken.go('jx:' + id); }); }; }
   const slider = (id, label, min, max, step, val, unit) => '<label class="sl-sl"><span>' + label + ' <b id="' + id + 'V">' + val + '</b>' + unit + '</span><input type="range" id="' + id + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '"></label>';
   const seg = (attr, opts, on) => '<div class="sl-seg">' + opts.map(o => '<button data-' + attr + '="' + o[0] + '"' + (o[0] === on ? ' class="on"' : '') + '>' + o[1] + '</button>').join('') + '</div>';
   function bindSeg(attr, f) { $('slArea').querySelectorAll('[data-' + attr + ']').forEach(b => b.onclick = () => { sfx('click'); $('slArea').querySelectorAll('[data-' + attr + ']').forEach(x => x.classList.toggle('on', x === b)); f(b.dataset[attr]); }); }
@@ -2571,7 +2571,7 @@ const LabDetective = (function () {
     renderNotes(); renderVer();
     document.getElementById('lbFile').onclick = () => { sfx('click'); caseView(); };
     document.getElementById('lbSolve').onclick = () => {
-      if (!allVerified()) { sfx('wrong'); document.getElementById('lbGate').innerHTML = '<div class="lb-warn">⚠ コラリン:「まだ 再現していない 証言が あるよ! 全員の 証言どおりに 実験してから 推理しよう。」</div>'; return; }
+      if (!allVerified()) { sfx('select'); document.getElementById('lbGate').innerHTML = '<div class="lb-warn">⚠ コラリン:「まだ 再現していない 証言が あるよ! 全員の 証言どおりに 実験してから 推理しよう。」</div>'; return; }
       sfx('click'); solveView();
     };
   }
@@ -2753,7 +2753,7 @@ const LabDetective = (function () {
     document.getElementById('lbBackLab').onclick = () => { sfx('click'); labView(); };
     area().querySelectorAll('[data-r]').forEach(x => x.onclick = () => {
       if (+x.dataset.r !== 0) { sfx('wrong'); cur.miss++; x.classList.add('ng'); x.disabled = true; document.getElementById('lbFb').innerHTML = '<div class="lb-warn">💡 コラリン:「' + esc(Q.hint) + '」</div>'; return; }
-      sfx('unlock'); x.classList.add('ok'); area().querySelectorAll('[data-r]').forEach(b => b.disabled = true);
+      sfx('correct'); x.classList.add('ok'); area().querySelectorAll('[data-r]').forEach(b => b.disabled = true);
       setTimeout(() => { cur.q++; solveView(); }, 650);
     });
   }
@@ -2769,7 +2769,7 @@ const LabDetective = (function () {
     const picked = {};
     const judge = ids => {
       const ans = [].concat(c.culprit).sort().join(), got = ids.sort().join();
-      if (ans === got) { sfx('unlock'); return setTimeout(clear, 500); }
+      if (ans === got) { sfx('correct'); return setTimeout(clear, 500); }
       sfx('wrong'); cur.miss++;
       document.getElementById('lbFb').innerHTML = '<div class="lb-warn">✗ 違うようだ… 証拠の 数値と、それぞれの 証言を 再現した 結果を もう一度 比べよう。' + (multi ? ' (症状は 2つ あるよ)' : '') + '</div>';
     };
@@ -2784,7 +2784,7 @@ const LabDetective = (function () {
   }
   function clear() {
     const c = cur.c, stars = cur.miss === 0 ? 3 : cur.miss <= 2 ? 2 : 1;
-    const d = data(); d.cleared[c.id] = Math.max(d.cleared[c.id] || 0, stars); save();
+    const d = data(); d.cleared[c.id] = Math.max(d.cleared[c.id] || 0, stars); save(); Power.clear('lab', 'chem');
     let h = head('🎉 事件解決 — ' + esc(c.name));
     const culs = [].concat(c.culprit).map(id => c.suspects.find(s => s.id === id));
     h += '<div class="lb-box lb-center"><div class="lb-big">🎉</div><div class="lb-culs">' + culs.map(s => '<div>' + susPic(c, s) + '<b>' + esc(s.name) + '</b></div>').join('') + '</div><p>' + (culs.length > 1 ? '原因を 作ったのは この ' + culs.length + '人!' : '犯人は <b>' + esc(culs[0].name) + '</b>!') + '</p><div class="lb-stars big">' + '★'.repeat(stars) + '☆'.repeat(3 - stars) + '</div><p class="lb-small">まちがい ' + cur.miss + '回 ・ 実験 ' + cur.notes.length + '回</p></div>';

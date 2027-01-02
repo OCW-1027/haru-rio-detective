@@ -136,7 +136,7 @@ const MainStory = (function () {
       return;
     }
     talk(f.lines, f.name + 'の カケラ', () => {
-      D.got[f.id] = 1; save(); sfx('unlock');
+      D.got[f.id] = 1; save(); sfx('unlock'); Power.clear('story', 'yomi');
       fragView(f, true);
     });
   }
@@ -203,13 +203,14 @@ const MainStory = (function () {
         if (done) return; done = true;
         const ok = +b.dataset.o === Q.a;
         area().querySelectorAll('[data-o]').forEach(x => { x.disabled = true; if (+x.dataset.o === Q.a) x.classList.add('ok'); });
-        if (ok) { sfx('unlock'); B.hp--; } else { sfx('wrong'); b.classList.add('ng'); B.life--; }
+        const fd = [['英', 'com'], ['算', 'num'], ['地理', 'geo'], ['列島', 'geo'], ['暗号', 'rule'], ['ニュース', 'yomi'], ['法律', 'civ'], ['歴史', 'his'], ['科学', 'phys'], ['理科', 'phys'], ['推理', 'yomi']].find(x => st.name.indexOf(x[0]) >= 0); Power.at(fd ? fd[1] : 'yomi', 1);
+        if (ok) { sfx('correct'); B.hp--; } else { sfx('wrong'); b.classList.add('ng'); B.life--; }
         $('msFb').innerHTML = '<div class="' + (ok ? 'ms-good' : 'ms-bad') + '">' + (ok ? '⚡ 命中! ' + cfg.short + 'に 1ダメージ' : '💥 外れ… ハートが 1つ 減った') + '</div>' + (Q.exp ? '<p class="ms-small">' + esc(Q.exp) + '</p>' : '') + '<button class="ms-pri" id="msGo">次へ →</button>';
         $('msGo').onclick = () => {
           sfx('click');
           if (B.life <= 0) return talk(cfg.lose, cfg.name, () => map('💪 また 挑戦しよう!'));
           B.qi++; if (B.qi >= st.qs.length) { B.si++; B.qi = 0; }
-          if (B.si >= B.S.length) return cfg.onWin();
+          if (B.si >= B.S.length) { Power.clear('story', 'yomi'); return cfg.onWin(); }
           if (B.qi === 0) return stageBanner(ask);
           ask();
         };
@@ -297,7 +298,7 @@ const MainStory = (function () {
       const gb = $('msGo2'); if (gb) gb.onclick = () => { sfx('click'); stop(); try { g[1](); } catch (e) { map(); } };
       return;
     }
-    talk(f.lines, f.name + 'の カケラ', () => { D.got[f.id] = 1; save(); sfx('unlock'); view(true); });
+    talk(f.lines, f.name + 'の カケラ', () => { D.got[f.id] = 1; save(); sfx('unlock'); Power.clear('story', 'yomi'); view(true); });
   }
   function notes2() {
     const D = d2();

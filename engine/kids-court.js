@@ -124,7 +124,7 @@ const KidsCourt = (function () {
   }
   function win() {
     const R = run, c = KC_CASES[R.ci], d = data(), st = R.miss === 0 ? 3 : R.miss <= 2 ? 2 : 1;
-    d.cleared[c.id] = Math.max(d.cleared[c.id] || 0, st); save();
+    d.cleared[c.id] = Math.max(d.cleared[c.id] || 0, st); save(); Power.clear('court', 'civ');
     try { if (typeof triggerConfetti === 'function') triggerConfetti(); } catch (e) {}
     sound('chime'); top();
     area().innerHTML = header('🏁 閉廷', esc(c.title), 'cases') + '<div class="kc-hero"><img src="' + SP + 'korarin_greet_01.webp" alt=""><div class="kc-say"><b>コラリン:</b> 証拠に もとづいて 正しい 判断が できました! 法律は、みんなが 安心して くらす ための ルールなんですね。</div></div><div class="kc-res">' + '⭐'.repeat(st) + '<span class="off">' + '☆'.repeat(3 - st) + '</span><div>まちがい ' + R.miss + '回</div></div><button class="kc-go" data-go="cases">法廷バトル 一覧へ</button>';

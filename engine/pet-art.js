@@ -138,6 +138,12 @@ const PetArt = (function () {
     }
     return '<svg viewBox="0 -26 320 346" class="pa ' + ('st' + st) + ' m-' + m + '"' + (size ? ' width="' + Math.round(size * 0.925) + '" height="' + size + '"' : '') + ' aria-hidden="true">' + defs + (st === 1 ? '' : '') + '<ellipse cx="160" cy="308" rx="' + (st === 0 ? 62 : 58) + '" ry="8" fill="#000" opacity=".13"/>' + g + '</svg>';
   }
+  // 志望校の 校章 (盾 + しるし)。制服の リボンと 学生ぼうは I に 足す
+  const EM = { waka: '<path d="M0 14V-4M0 2Q-16 2-15-14Q0-14 0 2ZM0-4Q2-18 15-16Q15-3 0-4Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>', kazu: '<path d="M-13 13V-14L15 13ZM-6 6H3L-6-3Z" fill="#fff" fill-rule="evenodd"/>', hosi: star(0, -1, 17, '#fff', 0), koto: '<path d="M0-9Q-8-15-17-12V11Q-8 8 0 14Q8 8 17 11V-12Q8-15 0-9Z" fill="#fff"/><path d="M0-8V12" stroke="#b0483a" stroke-width="2"/>', seka: '<circle r="15" fill="none" stroke="#fff" stroke-width="3"/><path d="M-15 0H15M0-15V15M0-15Q-12 0 0 15M0-15Q12 0 0 15" fill="none" stroke="#fff" stroke-width="2"/>', tepp: '<path d="M-18 13L-4-12L3 0L8-7L18 13Z" fill="#fff"/><path d="M-4-12V-19L6-16L-4-13" fill="#ffd54a" stroke="#ffd54a"/>' };
+  const shield = (id, c) => '<path d="M0-27Q14-20 25-21V2Q25 20 0 30Q-25 20-25 2V-21Q-14-20 0-27Z" fill="' + c + '" stroke="#fff6d8" stroke-width="4"/><path d="M0-30Q15-22 28-23V2Q28 23 0 33Q-28 23-28 2V-23Q-15-22 0-30Z" fill="none" stroke="#5a3a1a" stroke-width="2.5"/>' + (EM[id] || '');
+  const emblem = (id, size) => '<svg viewBox="-34 -36 68 74" width="' + Math.round(size * .92) + '" height="' + size + '" aria-hidden="true">' + shield(id, Power.SC[id].c) + '</svg>';
+  Object.keys(EM).forEach(k => { const c = Power.SC[k].c; I['sb_' + k] = { neck: P('M112 198Q160 236 208 198L214 212Q160 256 106 212Z', c) + P('M150 224L128 262L146 260L154 272L166 232Z', c) + P('M170 224L192 262L174 260L166 272L154 232Z', c) + '<g transform="translate(160 232) scale(.72)">' + shield(k, c) + '</g>' }; });
+  I.scap = { hat: P('M94 106Q86 66 160 58Q234 66 226 106Q160 88 94 106Z', '#1f2c4d') + P('M96 104Q160 84 224 104L222 116Q160 96 98 116Z', '#c9a032') + P('M106 114Q160 98 214 114Q206 130 160 124Q114 130 106 114Z', '#10182c') + star(160, 84, 11, '#ffd54a', 2) };
   // お店の 絵 (服だけ)
   const BOX = { hat: '56 20 208 120', face: '80 -44 160 104', neck: '90 184 140 100', back: '24 150 272 160', hand: '194 126 122 172' };
   function icon(k) { const it = I[k], s = Object.keys(BOX).find(x => it && it[x]); return s ? '<svg viewBox="' + BOX[s] + '" class="pa-ic" aria-hidden="true">' + it[s] + '</svg>' : ''; }
@@ -148,6 +154,6 @@ const PetArt = (function () {
   function unhsl(h, s, l) { const f = n => { const k = (n + h / 30) % 12; return (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * 255; }; return hx([f(0), f(8), f(4)]); }
   const mix = (a, b, t) => { const x = hsl(a), y = hsl(b); let d = y[0] - x[0]; if (d > 180) d -= 360; if (d < -180) d += 360; return unhsl((x[0] + d * t + 360) % 360, Math.min(.8, Math.max(.5, x[1] + (y[1] - x[1]) * t)), Math.max(.58, Math.min(.8, x[2] + (y[2] - x[2]) * t))); };
   function tone(body) { const r = h2(body); return { body: body, dark: hx(r.map(v => v * 0.8)), lite: hx(r.map(v => v + (255 - v) * 0.65)) }; }
-  return { draw: draw, icon: icon, SP: SP, FORM: FORM, I: I, mix: mix, tone: tone, _box: BOX };
+  return { draw: draw, icon: icon, emblem: emblem, SP: SP, FORM: FORM, I: I, mix: mix, tone: tone, _box: BOX };
 })();
 if (typeof module !== 'undefined') module.exports = PetArt;

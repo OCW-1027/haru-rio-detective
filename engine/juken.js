@@ -257,15 +257,17 @@ const Juken = (function () {
     h += (it.stem ? '<div class="jk-card jk-stem">' + it.stem + '</div>' : '') + '<div class="jk-card jk-q" data-text="' + esc((it.stemT || '') + it.q) + '">' + (it.tag ? '<div class="jk-tag">' + it.tag + '</div>' : '') + '<div class="jk-qt">' + esc(it.q).replace(/\n/g, '<br>') + '</div>' + sayBtn + (it.svg || '') + '</div><div class="jk-opts">';
     const key = it.num != null && !cfg.sec && D().inp !== 'sel';
     if (key) h += padHtml(it.unit); else order.forEach(k => { h += '<button class="jk-opt" data-k="' + k + '">' + esc(it.opts[k]) + '</button>'; });
-    h += '</div><div id="jkFb"></div>';
+    const hn = (cfg.hint || 0) - (Z.hu || 0), hc = it.steps && it.steps.length > 1; h += '</div>' + (cfg.hint && (hc || !key) ? '<button class="jk-hint" id="jkHi"' + (hn > 0 ? '' : ' disabled') + '>💡 ' + esc(cfg.hintBy || 'なかま') + 'の ひらめき <small>のこり ' + hn + '回</small></button><div id="jkHt"></div>' : '') + '<div id="jkFb"></div>';
     show(h, r => {
       let done = false; const t0 = Date.now();
+      const hi = $('jkHi'); if (hi) hi.onclick = () => { if (done) return; snd('clue'); Z.hu = (Z.hu || 0) + 1; hi.disabled = true; hi.querySelector('small').textContent = 'のこり ' + (cfg.hint - Z.hu) + '回'; if (hc) $('jkHt').innerHTML = '<div class="jk-card jk-tip"><span>💡</span><div><b>さいしょの 一歩</b><p>' + esc(it.steps[0]) + '</p></div></div>'; else { const b = [...r.querySelectorAll('.jk-opt')].filter(x => x.dataset.k !== '0')[0]; if (b) { b.disabled = true; b.classList.add('off'); } $('jkHt').innerHTML = '<p class="jk-note">「これは ちがうと 思う!」 1つ 消えたよ。</p>'; } };
       const answer = (k, typed) => {
         if (done) return; done = true; stopTimer(); stopTalk(); stopPad();
         const ok = k === 0;
         r.querySelectorAll('.jk-opt').forEach(b => { b.disabled = true; if (+b.dataset.k === 0) b.classList.add('ok'); else if (+b.dataset.k === k) b.classList.add('ng'); });
         r.querySelectorAll('.jk-pad button').forEach(b => { b.disabled = true; });
         setArea({ math: 'math', soc: 'soc', jp: 'jp', sci: 'science' }[catOf(it)]);   // 学習記録と コインは 問題ごとの 教科で
+        try { Power.at(it.fd || { math: 'word', soc: 'geo', jp: 'goi', sci: 'phys' }[catOf(it)], it.wt); } catch (e) {}   // 受験力の 分野 (engine/power.js)
         snd(ok ? 'correct' : 'wrong');
         if (ok) Z.ok++; else Z.wrong.push(it);
         fixed = false; if (it.onAns) it.onAns(ok); tally(it, ok);
@@ -508,7 +510,7 @@ const mr = i => d.map[i] || [0, 0], ix = A.mapq.map((q, i) => i), order = Fresh.
     if (LAB[u.id]) h += '<button class="jk-secondary" id="jkLab">🧪 理科 実験室で ためす: ' + LAB[u.id][1] + '</button>';
     show(h, r => { bindN(r); const b = $('jkLab'); if (b) b.onclick = () => { snd('click'); Pack.need('lab', () => { SciLab.open(); setTimeout(() => { const c = document.querySelector('#slArea [data-e="' + LAB[u.id][0] + '"]'); if (c) c.click(); }, 60); }); }; });
   }
-  function r4Items(list) { return list.map(o => { const q = o.u.q[o.i]; return { q: q[0], opts: q[1], exp: q[2], tag: o.u.icon + ' ' + o.u.name, onAns: ok => mark(o.u.id + ':' + o.i, ok) }; }); }
+  function r4Items(list) { return list.map(o => { const q = o.u.q[o.i]; return { q: q[0], opts: q[1], exp: q[2], fd: o.u.f, tag: o.u.icon + ' ' + o.u.name, onAns: ok => mark(o.u.id + ':' + o.i, ok) }; }); }
   function r4UnitQuiz(id) {
     const hard = /!$/.test(id), uid = id.replace('!', ''), u = RR().U.find(x => x.id === uid);
     let L = u.q.map((q, i) => ({ u: u, i: i, k: u.id + ':' + i })); if (hard) L = L.filter(o => u.q[o.i][0].indexOf('【応用】') === 0);
@@ -634,7 +636,7 @@ const mr = i => d.map[i] || [0, 0], ix = A.mapq.map((q, i) => i), order = Fresh.
   function genItem(id) {
     const g = GEN[id], p = Fresh.gen(g.make);
     const opts = p.opts || numOpts(p.a, p.u, p.c);
-    return { q: p.q, opts: opts, svg: p.svg, steps: p.steps, tag: '🧮 ' + g.name, onAns: ok => { const r = D().r4.gen[id] || [0, 0]; r[ok ? 0 : 1]++; D().r4.gen[id] = r; } };
+    return { q: p.q, opts: opts, svg: p.svg, steps: p.steps, fd: ((RR().U.find(x => x.gen === id) || RR().U.find(x => x.id === id) || {}).f) || { dissolve: 'chem', gasc: 'chem', neutc: 'chem', burnc: 'chem', moon: 'earth', star: 'earth', quake: 'earth', humid: 'earth', photos: 'bio' }[id] || 'phys', tag: '🧮 ' + g.name, onAns: ok => { const r = D().r4.gen[id] || [0, 0]; r[ok ? 0 : 1]++; D().r4.gen[id] = r; } };
   }
   function r4Gen(id) {
     const items = []; for (let i = 0; i < Math.min(30, D().n); i++) items.push(genItem(id));
@@ -689,5 +691,5 @@ const mr = i => d.map[i] || [0, 0], ix = A.mapq.map((q, i) => i), order = Fresh.
   try { const pg = page(); if (pg) new MutationObserver(() => { if (!pg.classList.contains('active')) stop(); }).observe(pg, { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
   return { open: open, stop: stop, stats: stats, go: go, _gen: GEN, _last: () => QZ && QZ.cfg.items[QZ.i], _due: () => mixList().length, _items: () => ({ agri: AG(), r4: RR() }),
     // juken-plus.js 用
-    api: { D: D, save: save, snd: snd, esc: esc, pick: pick, rnd: rnd, shuffle: shuffle, show: show, head: head, setArea: setArea, bind: bind, quiz: quiz, go: go, nSeg: nSeg, bindN: bindN, numOpts: numOpts, mark: mark, fig: fig, figWrap: figWrap, tableFig: tableFig, talk: talk, sayBtn: sayBtn, EXTRA: EXTRA, LIST: LIST, SUBJ: SUBJ, EXT: EXT, WHY: WHY, page: page, $: $, mixq: mixq, whyHtml: whyHtml, bindWhy: bindWhy, tally: tally } };
+    api: { D: D, save: save, snd: snd, esc: esc, pick: pick, rnd: rnd, shuffle: shuffle, show: show, head: head, setArea: setArea, bind: bind, quiz: quiz, go: go, nSeg: nSeg, bindN: bindN, numOpts: numOpts, r4Items: r4Items, mark: mark, fig: fig, figWrap: figWrap, tableFig: tableFig, talk: talk, sayBtn: sayBtn, EXTRA: EXTRA, LIST: LIST, SUBJ: SUBJ, EXT: EXT, WHY: WHY, page: page, $: $, mixq: mixq, whyHtml: whyHtml, bindWhy: bindWhy, tally: tally } };
 })();

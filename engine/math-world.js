@@ -14,7 +14,8 @@ const MathWorld = (function () {
   function save() { try { saveState(); } catch (e) {} }
   function stop() { if (run && run.timer) clearInterval(run.timer); run = null; document.onkeydown = null; }
   function art(src, fb, cls) { return '<span class="art-w ' + (cls || '') + '"><img class="art-main" src="' + src + '" alt="" onload="this.parentNode.classList.add(\'ok\')" onerror="this.remove()"><span class="art-fb">' + (fb || '') + '</span></span>'; }
-  function head(title, back) { return '<div class="mw-head"><button class="mw-back" id="mwBack">← ' + (back || '道場') + '</button><div class="mw-title">' + title + '</div></div>'; }
+  function tagU(u) { const p = area().closest('.page'), r = u ? Power.unit(u) : ['', '']; if (p) { p.dataset.fd = r[0]; p.dataset.area = r[1]; } }   // 受験力の 分野と 学習記録の 教科 (単元ごと)
+  function head(title, back) { tagU(); return '<div class="mw-head"><button class="mw-back" id="mwBack">← ' + (back || '道場') + '</button><div class="mw-title">' + title + '</div></div>'; }
   function bindBack(fn) { const b = $('mwBack'); if (b) b.onclick = () => { sfx('click'); stop(); (fn || home)(); }; }
   const num = v => { const s = String(v).trim().replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/,/g, ''); return s === '' || isNaN(+s) ? null : +s; };
   const same = (a, b) => a != null && Math.abs(a - b) < 1e-6;
@@ -336,7 +337,7 @@ const MathWorld = (function () {
     else if (p.type === 'num') h += '<div class="mw-inp"><input id="mwA" autocomplete="off" placeholder="答え"><button class="mw-ok" id="mwAGo">決定</button></div><div class="mw-keys"><button data-ins="−">−</button><button data-ins="/">/</button><span>分数は 3/4、負の数は −5</span></div>';
     else { const L = p.type === 'set' ? ['解 1', '解 2'] : p.labels; h += '<div class="mw-pair"><label>' + esc(L[0]) + '<input id="mwA1" autocomplete="off"></label><label>' + esc(L[1]) + '<input id="mwA2" autocomplete="off"></label><button class="mw-ok" id="mwPairGo">決定</button></div><div class="mw-keys"><button data-ins="−">−</button><button data-ins="/">/</button><span>分数は 3/4、負の数は −5</span></div>'; }
     h += '<div id="mwFb"></div>';
-    area().innerHTML = h; bindBack(R.diag ? ladList : () => ladUnit(u));
+    tagU(u); area().innerHTML = h; bindBack(R.diag ? ladList : () => ladUnit(u));
     let lastF = 'mwA'; ['mwA', 'mwA1', 'mwA2'].forEach(id => { const e = $(id); if (e) e.addEventListener('focus', () => { lastF = id; }); });
     area().querySelectorAll('[data-ins]').forEach(b => { b.onmousedown = e => e.preventDefault(); b.onclick = () => { const e = $(lastF) || $('mwA1'); if (!e || e.disabled) return; e.value += b.dataset.ins; e.focus(); }; });
     if (p.type === 'choice') area().querySelectorAll('[data-ch]').forEach(b => b.onclick = () => ladAns(+b.dataset.ch === 0, b));
@@ -374,7 +375,7 @@ const MathWorld = (function () {
     let h = head('⏱ ' + esc(u.name), '単元');
     h += '<div class="mw-ta"><span>残り <b id="mwTaT">' + Math.max(0, Math.ceil((R.end - Date.now()) / 1000)) + '</b> 秒</span><span>正解 <b>' + R.ok + '</b> / ' + R.n + '</span></div>';
     h += '<div class="mw-q big mw-pre">' + esc(p.q) + '</div><div class="mw-chs">' + idx.map((oi, k) => '<button class="mw-ch" data-ch="' + oi + '"><b>' + ['ア', 'イ', 'ウ', 'エ'][k] + '</b> ' + esc(p.opts[oi]) + '</button>').join('') + '</div><div id="mwFb"></div>';
-    area().innerHTML = h; bindBack(() => { const t = run && run.timer; if (t) clearInterval(t); ladUnit(u); });
+    tagU(u); area().innerHTML = h; bindBack(() => { const t = run && run.timer; if (t) clearInterval(t); ladUnit(u); });
     area().querySelectorAll('[data-ch]').forEach(b => b.onclick = () => {
       const R2 = run; if (!R2 || !R2.ta || R2.lock) return; R2.lock = true; R2.n++;
       const ok = +b.dataset.ch === 0; if (ok) R2.ok++; sfx(ok ? 'correct' : 'wrong');

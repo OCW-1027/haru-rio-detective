@@ -209,7 +209,7 @@ const JapanTrip = (function () {
     return h + '</div>';
   }
   function arrest() {
-    const r = run, st = stars(r), d = data(); d.cleared[r.c.id] = Math.max(d.cleared[r.c.id] || 0, st); r.route.forEach(id => { d.seen[id] = 1; }); save();
+    const r = run, st = stars(r), d = data(); d.cleared[r.c.id] = Math.max(d.cleared[r.c.id] || 0, st); r.route.forEach(id => { d.seen[id] = 1; }); save(); Power.clear('japan', 'geo');
     try { if (typeof triggerConfetti === 'function') triggerConfetti(); } catch (e) {}
     sound('chime'); top();
     let h = header('🚨 事件 解決!', esc(r.c.title), 'cases');

@@ -59,11 +59,11 @@ const Coin = (function () {
 
   // ───── 右下の 小さな お知らせ ─────
   let pill = null, pt = 0, sum = 0;
-  function show(n) { if (!n || !document.body) return; if (!pill) { pill = document.createElement('div'); pill.className = 'coin-pill no-furi'; document.body.appendChild(pill); } sum += n; pill.innerHTML = '🪙 <b>+' + sum + '</b>'; pill.classList.add('show'); clearTimeout(pt); pt = setTimeout(() => { pill.classList.remove('show'); sum = 0; }, 1600); }
+  function show(n, f) { if (!n || !document.body) return; if (!pill) { pill = document.createElement('div'); pill.className = 'coin-pill no-furi'; document.body.appendChild(pill); } sum += n; pill.innerHTML = '🪙 <b>+' + sum + '</b>' + (f ? '<small>' + f + '</small>' : ''); pill.classList.add('show'); clearTimeout(pt); pt = setTimeout(() => { pill.classList.remove('show'); sum = 0; }, 1600); }
   let q = 0;
-  function toast(icon, a, b) { const el = document.createElement('div'); el.className = 'bg-toast coin-toast'; el.innerHTML = '<span class="bg-ti">' + icon + '</span><span><small>' + a + '</small><b>' + b + '</b></span>'; const w = q * 2700; q++; setTimeout(() => { document.body.appendChild(el); try { sfx('unlock'); } catch (e) {} setTimeout(() => el.classList.add('show'), 30); setTimeout(() => { el.classList.remove('show'); q--; setTimeout(() => el.remove(), 500); }, 2400); }, 500 + w); }
+  function toast(icon, a, b, soft) { if (soft && q > 0) return; const el = document.createElement('div'); el.className = 'bg-toast coin-toast'; el.innerHTML = '<span class="bg-ti">' + icon + '</span><span><small>' + a + '</small><b>' + b + '</b></span>'; const w = q * 2700; q++; setTimeout(() => { document.body.appendChild(el); try { sfx('unlock'); } catch (e) {} setTimeout(() => el.classList.add('show'), 30); setTimeout(() => { el.classList.remove('show'); q--; setTimeout(() => el.remove(), 500); }, 2400); }, 500 + w); }
 
-  function add(n, quiet) { const d = D(); n = Math.round(n); if (!n) return; d.coin += n; if (n > 0) { d.life += n; day().e += n; if (!quiet) show(n); } }
+  function add(n, quiet, f) { const d = D(); n = Math.round(n); if (!n) return; d.coin += n; if (n > 0) { d.life += n; day().e += n; if (!quiet) show(n, f); } }
   function spend(n) { const d = D(); if (d.coin < n) return false; d.coin -= n; save(); return true; }
   function step(k, c) {
     const o = day();
@@ -75,10 +75,11 @@ const Coin = (function () {
     if (!o.b && o.m.every(m => m[3])) { o.b = 1; add(ALL_BONUS, true); toast('🎉', '今日の ミッション 全部 クリア!', 'ボーナス コイン +' + ALL_BONUS); }
   }
   // 1問ごとに 呼ばれる (Study.log から)
-  function hit(area, ok) {
-    if (!ok || !area) return;
+  function hit(area, ok, sub) {
+    if (!area) return; let fn = ''; try { fn = Power.hit(area, ok, sub); } catch (e) {}   // 受験力・おみやげ (engine/power.js)
+    if (!ok) return;
     const g = grpOf(area), o = day(), d = D(); o.ar[g] = (o.ar[g] || 0) + 1;
-    const base = g === 'math' || g === 'sci' ? 2 : 1; add(o.ar[g] > FULL ? (base === 2 ? 1 : o.ar[g] % 2) : base);
+    const base = g === 'math' || g === 'sci' ? 2 : 1; add(o.ar[g] > FULL ? (base === 2 ? 1 : o.ar[g] % 2) : base, false, fn);
     step(g, 1);
     if (d.cur) { if (d.yr == null) d.yr = 3; d.yc = (d.yc || 0) + 1; if (d.yc >= 5) { d.yc = 0; d.yr = Math.min(10, d.yr + 1); } }   // れんしゅうの やる気
     if (d.gard) d.gard.forEach(g => { if (g.n < g.need) { g.n++; if (g.n === g.need) toast('🌾', 'はたけの 作物が みのった!', 'しゅうかくして あげよう'); } });
@@ -88,7 +89,7 @@ const Coin = (function () {
   function hard(k) { if (k !== 'dm') add(2); step(k === 'dm' ? 'dm' : 'h' + k, 1); }
   const word = () => step('word', 1);   // 英単語の 正解 (ことばの 森・英検 道場の 単語)
   // 復習の 正解: was = 前に まちがえた 問題を 直せた → コイン +1 (合わせて 3)
-  function review(was) { if (was) add(2, true); step('review', 1); }
+  function review(was) { if (was) { add(2, true); try { Power.again(); } catch (e) {} } step('review', 1); }
   // いそがしい日: のこりの ミッションを 3問に (週に 2回まで)
   function week() { const d = D(), n = dayNo(), w = Math.floor((n + 3) / 7); if (!d.lt || d.lt[0] !== w) d.lt = [w, 0]; return d.lt; }
   function light() { const L = week(), o = day(); if (L[1] >= 2 || o.lt) return false; L[1]++; o.lt = 1; o.m.forEach(m => { if (!m[3]) m[1] = 3; }); o.m.forEach(m => { if (!m[3] && m[2] >= 3) { m[2] = 2; step(m[0], 1); } }); save(); return true; }

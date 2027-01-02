@@ -33,7 +33,7 @@ const Study = (function () {
   function log(area, ok, sub) {
     if (!area) return;
     const c = cell(area); c[0]++; if (ok) c[1]++;
-    if (typeof Coin !== 'undefined') { try { Coin.hit(area, ok); } catch (e) {} }   // 学習コイン (engine/coin.js)
+    if (typeof Coin !== 'undefined') { try { Coin.hit(area, ok, sub); } catch (e) {} }   // 学習コイン (engine/coin.js)
     if (sub) { const L = store(), d = today(); const k = area + ':' + sub; const s = L[d][k] || (L[d][k] = [0, 0, 0]); s[0]++; if (ok) s[1]++; }
     dirty = true; clearTimeout(log._t); log._t = setTimeout(flush, 1500);
   }

@@ -392,7 +392,7 @@ function afterPuzzle() {
 }
 
 function finishChapter() {
-  State.cleared[State.currentChapter] = true;
+  State.cleared[State.currentChapter] = true; Power.clear('case', 'yomi');
   const note = STORY[State.currentChapter].note;
   if (note && !State.notes.find(n => n.title === note.title)) State.notes.push(note);
   saveState();

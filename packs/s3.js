@@ -1506,6 +1506,7 @@ const Season3 = (function () {
     ok += Math.max(0, 3 - miss); n += 3; const p = ok / n, st = p >= 0.9 ? 3 : p >= 0.7 ? 2 : 1, old = d.done[id], first = !old;
     if (!old || p > old[0] / old[1]) d.done[id] = [ok, n, st];
     c.words.forEach(w => { const k = w.split('|')[0]; if (!d.w[k]) d.w[k] = [0, 0, 0, 0]; }); save();
+    Power.clear('s3', 'com');
     if (first) { try { Coin.add(50); } catch (e) {} try { if (typeof triggerConfetti === 'function') triggerConfetti(); } catch (e) {} }
     const L = PT(partOf(c)), i = L.indexOf(c), nx = L[i + 1];
     let h = head('Case closed') + '<div class="s3-res"><div class="s3-big">' + stars(st) + '</div><b>' + ok + ' / ' + n + ' points</b><p>' + esc(c.title) + '</p></div>';

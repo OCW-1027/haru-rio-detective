@@ -492,7 +492,7 @@ const CaseEngine = (function () {
               o.classList.add('answered');
               if (i === correct) o.classList.add('correct');
             });
-            sfx('unlock');
+            sfx('correct');
             let fbHtml = '<div class="sci-feedback ok">';
             fbHtml += '<div class="sci-feedback-h ok">🎉 正解!</div>';
             fbHtml += '<div class="sci-feedback-text">' + escapeHtml(step.puzzle.explanation) + '</div>';
@@ -557,7 +557,7 @@ const CaseEngine = (function () {
             // 클리어 처리
             State[cfg.clearedKey][st.caseIdx] = true;
             st.lastStars = calcStars(st);
-            GameV2.setStars(cfg.key, st.caseIdx, st.lastStars);
+            GameV2.setStars(cfg.key, st.caseIdx, st.lastStars); Power.clear('case');
             saveState();
             setTimeout(() => {
               st.phase = 'resolved';

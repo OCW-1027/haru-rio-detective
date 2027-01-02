@@ -37,7 +37,7 @@
     if (Coin.lvl() === 1 || done) h += '<p><b>' + (done ? '合格 ずみ! ' : '「ふつう」コースでは 試験は ありません。') + '</b></p></div><button class="jk-primary" id="jkPet">' + nm + 'の ところへ</button>';
     else if (need > 0) h += '<p>「ちしきの 実」が あと <b>' + need + 'こ</b> たまると 受けられます。</p></div><button class="jk-primary" data-go="nk">🏔️ 難関中 チャレンジで 練習</button><button class="jk-secondary" id="jkPet">' + nm + 'の ところへ</button>';
     else {
-      h += '<p>「見て いて! ぼくも がんばる!」</p></div><div class="jk-card"><div class="jk-ft">試験の 内容</div><table class="jk-tbl"><tr><td style="white-space:nowrap">問題</td><td>' + [['算数', P[0]], ['理科', P[1]], ['国語', P[2]], ['社会', P[3]]].filter(x => x[1]).map(x => x[0] + ' ' + x[1]).join('・') + (P[4] ? ' + 算数の 大問' : '') + (P[5] ? ' + 理科の 大問' : '') + (enN() ? ' + 英単語 ' + enN() : '') + '</td></tr><tr><td style="white-space:nowrap">合格</td><td><b>' + Math.round(P[6] * 100) + '%</b> 以上</td></tr><tr><td style="white-space:nowrap">時間</td><td>制限 なし。紙に 図や 式を 書いて よい</td></tr><tr><td style="white-space:nowrap">受験票</td><td>' + (paid ? 'この 試験の 分は もう 出した' : '🎫 1まい (いま ' + tk + 'まい)') + '</td></tr></table><p class="jk-note">落ちても、実も ' + nm + 'も そのまま。まちがえた 型を 直せば、すぐに もう一度 受けられます。</p></div>';
+      h += '<p>「見て いて! ぼくも がんばる!」</p></div><div class="jk-card"><div class="jk-ft">試験の 内容</div><table class="jk-tbl"><tr><td style="white-space:nowrap">問題</td><td>' + [['算数', P[0]], ['理科', P[1]], ['国語', P[2]], ['社会', P[3]]].filter(x => x[1]).map(x => x[0] + ' ' + x[1]).join('・') + (P[4] ? ' + 算数の 大問' : '') + (P[5] ? ' + 理科の 大問' : '') + (enN() ? ' + 英単語 ' + enN() : '') + '</td></tr><tr><td style="white-space:nowrap">合格</td><td><b>' + Math.round(P[6] * 100) + '%</b> 以上</td></tr><tr><td style="white-space:nowrap">時間</td><td>制限 なし。紙に 図や 式を 書いて よい</td></tr><tr><td style="white-space:nowrap">ひらめき</td><td>💡 ' + hint() + '回 (受験力の 合格力 10 ごとに 1回)</td></tr><tr><td style="white-space:nowrap">受験票</td><td>' + (paid ? 'この 試験の 分は もう 出した' : '🎫 1まい (いま ' + tk + 'まい)') + '</td></tr></table><p class="jk-note">落ちても、実も ' + nm + 'も そのまま。まちがえた 型を 直せば、すぐに もう一度 受けられます。</p></div>';
       if (fix) h += '<div class="jk-card jk-tip"><span>🔧</span><div><b>まず 直しを しよう (' + fix + '型)</b><p>前の 試験で まちがえた 型を、数字を かえて 練習します。終わると 試験を 受けられます。</p></div></div><button class="jk-primary" data-go="gfix">🔧 直しを 始める</button>';
       else if (!paid && tk < 1) h += '<div class="jk-card jk-tip"><span>🎫</span><div><b>受験票が ありません</b><p>毎日の「大問」の ミッションを やりとげると 1まい もらえます。</p></div></div><button class="jk-primary" data-go="dmq:nm.*">📚 大問に ちょうせん</button>';
       else h += '<button class="jk-primary" id="jkEx">📜 試験を 始める</button>';
@@ -49,7 +49,7 @@
   let last = null;
   function run() {
     const p = pet(), g = tgt(p), P = plan(p), it = make(p); bad = [];
-    quiz({ title: '📜 ' + (g === 5 ? '旅立ちの 試験' : NM[g] + 'への 試験'), back: 'gate', items: it, again: gate, onDone: (ok, n) => { const d = Coin.D(), q = pet(), pass = ok >= Math.ceil(n * P[6]); d.exl = (d.exl || []).concat([[Date.now(), g, ok, n, pass ? 1 : 0]]).slice(-40); if (q && q.id === p.id) { if (pass) { q.gt = g; q.gx = []; Coin.add(100); } else q.gx = bad.slice(0, 12); } last = { g: g, ok: ok, n: n, pass: pass, need: Math.ceil(n * P[6]), bad: bad.length }; save(); setTimeout(() => go('gres'), 0); } });
+    quiz({ hint: hint(), hintBy: p.nm, title: '📜 ' + (g === 5 ? '旅立ちの 試験' : NM[g] + 'への 試験'), back: 'gate', items: it, again: gate, onDone: (ok, n) => { const d = Coin.D(), q = pet(), pass = ok >= Math.ceil(n * P[6]); d.exl = (d.exl || []).concat([[Date.now(), g, ok, n, pass ? 1 : 0]]).slice(-40); if (q && q.id === p.id) { if (pass) { q.gt = g; q.gx = []; Coin.add(100); } else q.gx = bad.slice(0, 12); } last = { g: g, ok: ok, n: n, pass: pass, need: Math.ceil(n * P[6]), bad: bad.length }; save(); setTimeout(() => go('gres'), 0); } });
   }
   function result() {
     const p = pet(), L = last; if (!p || !L) return gate(); snd(L.pass ? 'resolved' : 'chime'); if (L.pass) try { if (typeof triggerConfetti === 'function') triggerConfetti(); } catch (e) {}
@@ -62,7 +62,8 @@
     if (!it.length) { p.gx = []; save(); return gate(); }
     quiz({ title: '🔧 試験の 直し', back: 'gate', items: it, again: gate, onDone: () => { const q = pet(); if (q) q.gx = []; save(); setTimeout(gate2, 0); } });
   }
+  const hint = () => Math.min(5, Math.floor(Power.total() / 10));   // ひらめき: 合格力 10 ごとに 1回 (さいだい 5)
   function gate2() { go('gate'); }
   EXTRA.gate = gate; EXTRA.gres = result; EXTRA.gfix = fix;
-  Juken._g = { make: make, PLAN: PLAN, count: count };
+  Juken._g = { make: make, PLAN: PLAN, count: count, take: take, dai: dai, words: words, art: art, toPet: toPet, hint: hint, bad: () => bad, clr: () => { bad = []; } };
 })();

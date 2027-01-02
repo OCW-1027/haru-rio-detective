@@ -440,7 +440,7 @@ const WorldChase = (function () {
         let rev = '';
         const li = S.w.findIndex(w => w.liar);
         if (li >= 0) rev = '🕵 ' + ROLES.find(x => x.id === S.w[li].role).ja + 'は ブランク団の 仲間だった! ' + (S.w[li].trait ? '特徴の 話も うそ だったかも…' : 'うその 行き先を 言っていた。');
-        st.pos++; st.trail.push(id);
+        st.pos++; st.trail.push(id); Study.log('chase', true);
         if (timeUp()) return failView('⌛ ' + esc(dest.name) + 'に 着いたが、もう 締め切りを 過ぎていた… 犯人は アジトへ 逃げこんだ!');
         tzQuiz(dest, here, dep, fh, arr, slept, rev);
       } else {
@@ -478,7 +478,7 @@ const WorldChase = (function () {
       const ok = Math.abs(+b.dataset.t - ansH) < 0.01;
       area().querySelectorAll('[data-t]').forEach(x => { x.disabled = true; if (Math.abs(+x.dataset.t - ansH) < 0.01) x.classList.add('ok'); });
       if (!ok) b.classList.add('ng');
-      sfx(ok ? 'unlock' : 'wrong');
+      Power.at('geo', 2); sfx(ok ? 'correct' : 'wrong');
       if (ok) { st.tzOk++; st.tickets++; }
       const dz = c.tz - from.tz;
       document.getElementById('wcTzFb').innerHTML = '<div class="wc-fb ' + (ok ? 'ok' : 'ng') + '">' + (ok ? '🎉 正解! 🎫 ヒント券 +1' : '✗ 正解は ' + hourStr(ansH)) +
@@ -510,7 +510,7 @@ const WorldChase = (function () {
   function success() {
     sfx('unlock');
     const L = left(), stars = st.wrong === 0 ? 3 : st.wrong === 1 ? 2 : 1;
-    const d = data(); d.cleared[st.cs.id] = Math.max(d.cleared[st.cs.id] || 0, stars); save();
+    const d = data(); d.cleared[st.cs.id] = Math.max(d.cleared[st.cs.id] || 0, stars); save(); Power.clear('chase', 'geo');
     const g = st.thief;
     let h = header();
     h += '<div class="wc-box wc-center"><div class="wc-big">🎉</div>' + gangPic(g, 110) + '<p>ブランク団の <b>' + esc(g.name) + '</b> を 逮捕した!<br>「' + esc(st.cs.item) + '」を 取り返した!</p><div class="wc-stars big">' + '★'.repeat(stars) + '☆'.repeat(3 - stars) + '</div><p class="wc-small">残り時間 ' + fmtH(Math.max(0, L)) + ' ・ 間違った 飛行 ' + st.wrong + '回 ・ 時差クイズ 正解 ' + st.tzOk + '回</p></div>';

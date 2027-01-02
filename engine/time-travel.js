@@ -146,7 +146,7 @@ const TimeTravel = (function () {
   function result(win) {
     const r = run, d = data(); top();
     const st = r.miss === 0 ? 3 : r.miss <= 1 ? 2 : 1;
-    if (win) { d.cleared[r.c.id] = Math.max(d.cleared[r.c.id] || 0, st); save(); try { if (typeof triggerConfetti === 'function') triggerConfetti(); } catch (e) {} }
+    if (win) { d.cleared[r.c.id] = Math.max(d.cleared[r.c.id] || 0, st); save(); Power.clear('time', 'his'); try { if (typeof triggerConfetti === 'function') triggerConfetti(); } catch (e) {} }
     sound(win ? 'chime' : 'wrong');
     let h = header(win ? '🚨 事件 解決!' : '💨 逃げられた…', esc(r.c.title), 'cases');
     h += '<div class="tt-hero"><img src="' + SP + (win ? 'koradon_greet_01' : 'korarin_greet_01') + '.webp" alt=""><div class="tt-say">' + (win ? '<b>コラドン:</b> クロノを つかまえた! 歴史の ゆがみは 全部 元に もどったぞ!' : '<b>コラリン:</b> クロノは 時の かなたへ にげました… 時代 図鑑で 復習して、もう一度!') + '</div></div>';

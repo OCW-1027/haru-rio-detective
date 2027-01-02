@@ -15721,7 +15721,7 @@ const EikenInterview = (function () {
     const answered = items.filter(i => i.pts > 0).length;
     const att = answered === items.length ? 3 : answered >= items.length - 1 ? 2 : 1;
     const total = items.reduce((a, i) => a + i.pts, 0) + att, max = level === 'g2' ? 33 : 38, pass = level === 'g2' ? 20 : 22;
-    const R0 = rec(); R0[c.id] = Math.max(R0[c.id] || 0, total); api.save();
+    Power.clear('eiken', 'com'); const R0 = rec(); R0[c.id] = Math.max(R0[c.id] || 0, total); api.save();
     let h = '<div class="ek-head"><button class="ek-back" id="ivQuit">← 面接 一覧</button><div><div class="ek-title">面接の 結果 — Card ' + (cards().indexOf(c) + 1) + '</div></div></div>';
     h += '<div class="ek-box ek-center"><div class="ek-big">' + (total >= pass ? '🎉' : '💪') + '</div><p>目安スコア <b class="iv-total">' + total + '</b> / ' + max + '点</p><p class="ek-small">合格の 目安は 6割前後 (約' + pass + '点)。' + (st.peek ? ' 質問文を 見た 回数: ' + st.peek + '回 (本番では 見られません)' : '') + '</p>';
     h += '<table class="iv-tbl">' + items.map(i => '<tr><td>' + i.name + '</td><td><b>' + i.pts + '</b> / ' + i.max + '</td></tr>').join('') + '<tr><td>アティチュード (態度)</td><td><b>' + att + '</b> / 3</td></tr></table></div>';
@@ -16612,7 +16612,7 @@ const Eiken = (function () {
     let lc = 0, lTotal = 0;
     mk.lis.forEach(idx => { const it = normListen(SET('listen')[idx]); it.qs.forEach((q, qi) => { lTotal++; const ok = mk.lans[idx + '.' + qi] === q.answer; tally('L' + it.part, ok); if (ok) lc++; else wrong.push({ sec: 'リスニング Part' + it.part, q: q.q, a: q.options[q.answer], exp: q.exp }); }); });
     const rr = r1 + r23, pr = Math.round(rr * 100 / rTotal), pl = Math.round(lc * 100 / lTotal);
-    const e = data(); e.mock = e.mock || []; e.mock.push({ lv: mk.level, n: mk.no || 0, d: today(), r: [rr, rTotal], l: [lc, lTotal], s: ps }); save();
+    const e = data(); Power.clear('eiken', 'com'); e.mock = e.mock || []; e.mock.push({ lv: mk.level, n: mk.no || 0, d: today(), r: [rr, rTotal], l: [lc, lTotal], s: ps }); save();
     if (typeof Study !== 'undefined') { for (let i = 0; i < rTotal; i++) Study.log('eiken', i < rr, 'mockR'); for (let i = 0; i < lTotal; i++) Study.log('eiken', i < lc, 'mockL'); }
     try { Coin.add(30); } catch (er) {}
     const judge = p => p >= 75 ? '🟢 合格圏' : p >= 60 ? '🟡 あと少し' : '🔴 要復習';

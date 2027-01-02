@@ -132,8 +132,8 @@ const SciLab = (function () {
     const msg = (t, ok) => { const m = $('slRecMsg'); if (m) { m.textContent = t; m.className = ok ? 'ok' : 'ng'; } };
     $('slRecBtn').onclick = () => {
       const n = note(exp);
-      if (n.p == null) { msg('まず 上で 予想を えらぼう'); sfx('wrong'); return; }
-      const r = cur(); if (!r || typeof r === 'string') { msg(r || 'まだ 記録 できないよ'); sfx('wrong'); return; }
+      if (n.p == null) { msg('まず 上で 予想を えらぼう'); sfx('select'); return; }
+      const r = cur(); if (!r || typeof r === 'string') { msg(r || 'まだ 記録 できないよ'); sfx('select'); return; }
       const add = Array.isArray(r) ? r : [r], had = n.rows.map(x => JSON.stringify(x)); if (add.every(x => had.indexOf(JSON.stringify(x)) >= 0)) { msg('同じ 条件は もう 記録したよ'); return; }
       add.forEach(x => n.rows.push(x)); while (n.rows.length > (s.cap || 14)) n.rows.shift(); save(); sfx('click'); msg('記録した! (' + n.rows.length + '件)', 1); renderRec(exp); checkNote(exp); if (s.onRec) s.onRec(n.rows);
     };
@@ -163,7 +163,7 @@ const SciLab = (function () {
   function checkNote(exp) {
     const s = NB[exp], n = note(exp), d = data();
     if (d.nb[exp] || n.p == null || n.rows.length < s.need || n.c !== s.con.a) return;
-    d.nb[exp] = 1; save(); sfx('correct'); toast('📒 実験ノート 完成!'); renderRec(exp);
+    d.nb[exp] = 1; save(); sfx('correct'); Power.clear('scilab', (($('pageSciLab') || {}).dataset || {}).fd); toast('📒 実験ノート 完成!'); renderRec(exp);
   }
   function nice(v) { if (!(v > 0)) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; }
   const COLS = ['#d0382a', '#2e6fb8', '#2f8a4f', '#b0742a', '#7a4ab0', '#1a8a8a'];
@@ -197,7 +197,7 @@ const SciLab = (function () {
   function head(e) { return '<div class="sl-top"><button class="sl-back" id="slHome">← 実験室</button><b>' + e.icon + ' ' + e.name + '</b><em>' + e.lv + '</em></div>'; }
   const law = body => '<details class="sl-law"><summary>📘 わかった こと (まとめ)</summary>' + body + '</details>';
   // 実験ページの 組み立て: ノート上 → 実験 → 記録 → ミッション → まとめ
-  function page(id, body, lawHtml) { const e = EXPS.find(x => x.id === id); frame(head(e) + nbTop(id) + '<div class="sl-card2"><b class="sl-h">🧪 実験</b>' + body + recBtn() + '</div><div class="sl-nb2" id="slNbRec"></div>' + missions(id) + '<button class="sl-exam" id="slExam"><span>📝</span><b>この 実験の 入試問題に ちょうせん</b><small>数字が 毎回 変わる ・ くわしい 解き方つき</small></button>' + law(lawHtml)); bindHome(); $('slExam').onclick = () => { sfx('click'); stopAnim(); Pack.need(['juken'], () => { showPage('pageJuken'); Juken.go('jx:' + id); }); }; }
+  function page(id, body, lawHtml) { const e = EXPS.find(x => x.id === id), pg = $('pageSciLab'); if (pg) pg.dataset.fd = { 物理: 'phys', 化学: 'chem', 生物: 'bio', 地学: 'earth' }[e.g] || ''; frame(head(e) + nbTop(id) + '<div class="sl-card2"><b class="sl-h">🧪 実験</b>' + body + recBtn() + '</div><div class="sl-nb2" id="slNbRec"></div>' + missions(id) + '<button class="sl-exam" id="slExam"><span>📝</span><b>この 実験の 入試問題に ちょうせん</b><small>数字が 毎回 変わる ・ くわしい 解き方つき</small></button>' + law(lawHtml)); bindHome(); $('slExam').onclick = () => { sfx('click'); stopAnim(); Pack.need(['juken'], () => { showPage('pageJuken'); Juken.go('jx:' + id); }); }; }
   const slider = (id, label, min, max, step, val, unit) => '<label class="sl-sl"><span>' + label + ' <b id="' + id + 'V">' + val + '</b>' + unit + '</span><input type="range" id="' + id + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '"></label>';
   const seg = (attr, opts, on) => '<div class="sl-seg">' + opts.map(o => '<button data-' + attr + '="' + o[0] + '"' + (o[0] === on ? ' class="on"' : '') + '>' + o[1] + '</button>').join('') + '</div>';
   function bindSeg(attr, f) { $('slArea').querySelectorAll('[data-' + attr + ']').forEach(b => b.onclick = () => { sfx('click'); $('slArea').querySelectorAll('[data-' + attr + ']').forEach(x => x.classList.toggle('on', x === b)); f(b.dataset[attr]); }); }

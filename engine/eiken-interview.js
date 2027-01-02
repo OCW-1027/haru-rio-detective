@@ -343,7 +343,7 @@ const EikenInterview = (function () {
     const answered = items.filter(i => i.pts > 0).length;
     const att = answered === items.length ? 3 : answered >= items.length - 1 ? 2 : 1;
     const total = items.reduce((a, i) => a + i.pts, 0) + att, max = level === 'g2' ? 33 : 38, pass = level === 'g2' ? 20 : 22;
-    const R0 = rec(); R0[c.id] = Math.max(R0[c.id] || 0, total); api.save();
+    Power.clear('eiken', 'com'); const R0 = rec(); R0[c.id] = Math.max(R0[c.id] || 0, total); api.save();
     let h = '<div class="ek-head"><button class="ek-back" id="ivQuit">← 面接 一覧</button><div><div class="ek-title">面接の 結果 — Card ' + (cards().indexOf(c) + 1) + '</div></div></div>';
     h += '<div class="ek-box ek-center"><div class="ek-big">' + (total >= pass ? '🎉' : '💪') + '</div><p>目安スコア <b class="iv-total">' + total + '</b> / ' + max + '点</p><p class="ek-small">合格の 目安は 6割前後 (約' + pass + '点)。' + (st.peek ? ' 質問文を 見た 回数: ' + st.peek + '回 (本番では 見られません)' : '') + '</p>';
     h += '<table class="iv-tbl">' + items.map(i => '<tr><td>' + i.name + '</td><td><b>' + i.pts + '</b> / ' + i.max + '</td></tr>').join('') + '<tr><td>アティチュード (態度)</td><td><b>' + att + '</b> / 3</td></tr></table></div>';

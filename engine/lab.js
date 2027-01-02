@@ -192,7 +192,7 @@ const LabDetective = (function () {
     renderNotes(); renderVer();
     document.getElementById('lbFile').onclick = () => { sfx('click'); caseView(); };
     document.getElementById('lbSolve').onclick = () => {
-      if (!allVerified()) { sfx('wrong'); document.getElementById('lbGate').innerHTML = '<div class="lb-warn">⚠ コラリン:「まだ 再現していない 証言が あるよ! 全員の 証言どおりに 実験してから 推理しよう。」</div>'; return; }
+      if (!allVerified()) { sfx('select'); document.getElementById('lbGate').innerHTML = '<div class="lb-warn">⚠ コラリン:「まだ 再現していない 証言が あるよ! 全員の 証言どおりに 実験してから 推理しよう。」</div>'; return; }
       sfx('click'); solveView();
     };
   }
@@ -374,7 +374,7 @@ const LabDetective = (function () {
     document.getElementById('lbBackLab').onclick = () => { sfx('click'); labView(); };
     area().querySelectorAll('[data-r]').forEach(x => x.onclick = () => {
       if (+x.dataset.r !== 0) { sfx('wrong'); cur.miss++; x.classList.add('ng'); x.disabled = true; document.getElementById('lbFb').innerHTML = '<div class="lb-warn">💡 コラリン:「' + esc(Q.hint) + '」</div>'; return; }
-      sfx('unlock'); x.classList.add('ok'); area().querySelectorAll('[data-r]').forEach(b => b.disabled = true);
+      sfx('correct'); x.classList.add('ok'); area().querySelectorAll('[data-r]').forEach(b => b.disabled = true);
       setTimeout(() => { cur.q++; solveView(); }, 650);
     });
   }
@@ -390,7 +390,7 @@ const LabDetective = (function () {
     const picked = {};
     const judge = ids => {
       const ans = [].concat(c.culprit).sort().join(), got = ids.sort().join();
-      if (ans === got) { sfx('unlock'); return setTimeout(clear, 500); }
+      if (ans === got) { sfx('correct'); return setTimeout(clear, 500); }
       sfx('wrong'); cur.miss++;
       document.getElementById('lbFb').innerHTML = '<div class="lb-warn">✗ 違うようだ… 証拠の 数値と、それぞれの 証言を 再現した 結果を もう一度 比べよう。' + (multi ? ' (症状は 2つ あるよ)' : '') + '</div>';
     };
@@ -405,7 +405,7 @@ const LabDetective = (function () {
   }
   function clear() {
     const c = cur.c, stars = cur.miss === 0 ? 3 : cur.miss <= 2 ? 2 : 1;
-    const d = data(); d.cleared[c.id] = Math.max(d.cleared[c.id] || 0, stars); save();
+    const d = data(); d.cleared[c.id] = Math.max(d.cleared[c.id] || 0, stars); save(); Power.clear('lab', 'chem');
     let h = head('🎉 事件解決 — ' + esc(c.name));
     const culs = [].concat(c.culprit).map(id => c.suspects.find(s => s.id === id));
     h += '<div class="lb-box lb-center"><div class="lb-big">🎉</div><div class="lb-culs">' + culs.map(s => '<div>' + susPic(c, s) + '<b>' + esc(s.name) + '</b></div>').join('') + '</div><p>' + (culs.length > 1 ? '原因を 作ったのは この ' + culs.length + '人!' : '犯人は <b>' + esc(culs[0].name) + '</b>!') + '</p><div class="lb-stars big">' + '★'.repeat(stars) + '☆'.repeat(3 - stars) + '</div><p class="lb-small">まちがい ' + cur.miss + '回 ・ 実験 ' + cur.notes.length + '回</p></div>';

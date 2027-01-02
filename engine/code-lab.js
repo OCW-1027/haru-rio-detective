@@ -210,7 +210,7 @@ const CodeLab = (function () {
       if (!ok) b.classList.add('ng');
       sound(ok ? 'chime' : 'wrong');
       const st = r.miss === 0 ? 3 : r.miss <= 2 ? 2 : 1, d = data();
-      if (ok) { d.cleared[c.id] = Math.max(d.cleared[c.id] || 0, st); save(); try { if (typeof triggerConfetti === 'function') triggerConfetti(); } catch (e) {} }
+      if (ok) { d.cleared[c.id] = Math.max(d.cleared[c.id] || 0, st); save(); Power.clear('code', 'rule'); try { if (typeof triggerConfetti === 'function') triggerConfetti(); } catch (e) {} }
       $('clFb').innerHTML = ok ? '<div class="cl-ok">🔓 カチッ! 金庫が 開いた! 中から ブランク団の 計画書が 見つかった。</div><div class="cl-res">' + '⭐'.repeat(st) + '<span class="off">' + '☆'.repeat(3 - st) + '</span></div><button class="cl-go" data-go="cases">事件ファイルへ</button>'
         : '<div class="cl-ng">✗ 番号が ちがう… 正しくは ' + code + ' (' + rule[0] + ')。もう一度 事件に 挑戦しよう!</div><button class="cl-go" data-go="cases">事件ファイルへ</button>';
       bindGo(area());

@@ -29515,7 +29515,7 @@ function afterPuzzle() {
 }
 
 function finishChapter() {
-  State.cleared[State.currentChapter] = true;
+  State.cleared[State.currentChapter] = true; Power.clear('case', 'yomi');
   const note = STORY[State.currentChapter].note;
   if (note && !State.notes.find(n => n.title === note.title)) State.notes.push(note);
   saveState();
@@ -30135,7 +30135,7 @@ const Study = (function () {
   function log(area, ok, sub) {
     if (!area) return;
     const c = cell(area); c[0]++; if (ok) c[1]++;
-    if (typeof Coin !== 'undefined') { try { Coin.hit(area, ok); } catch (e) {} }   // 学習コイン (engine/coin.js)
+    if (typeof Coin !== 'undefined') { try { Coin.hit(area, ok, sub); } catch (e) {} }   // 学習コイン (engine/coin.js)
     if (sub) { const L = store(), d = today(); const k = area + ':' + sub; const s = L[d][k] || (L[d][k] = [0, 0, 0]); s[0]++; if (ok) s[1]++; }
     dirty = true; clearTimeout(log._t); log._t = setTimeout(flush, 1500);
   }
@@ -30177,6 +30177,144 @@ const Study = (function () {
     return out;
   }
   return { log: log, summary: summary, subSum: subSum, NAME: NAME, today: today, _area: curArea, _tick: tick, _flush: flush };
+})();
+
+;
+/* == engine/power.js == */
+/* engine/power.js — 受験力 (分野べつの 能力)・コーナーの おみやげ・今日の リクエスト・志望校 の 土台 (最初の 画面で 読む。画面は engine/pet-exam.js と engine/school.js)
+ * すべての 正解は Study.log → Coin.hit → Power.hit(area, ok, sub)。分野が 分かる コーナーは 直前に Power.at('fig', 2) の ように 教える (1問だけ 有効)。
+ *   教えない ときは ページの data-fd → コーナー・教科の きまり (AF) で 決める。
+ * 能力 = min(99, 4 × √経験)。1問 1、難関・大問 2、単語や 暗算は 0.4〜0.6。同じ 分野で 1日 40 を こえると 3分の1 (いろいろな 分野を まぜる ほうが よく のびる)。
+ * 保存 State.v2.pet: cur.jp {分野: 経験}, cur.sc 在学中の 学校, cur.scs {学校: 日}, cur.sx {学校: 直す 問題}, cur.scN 入学式 まだ ／ pw0 {…} 次の 子へ 受けつぐ 経験・たまごの ない 間の 経験
+ *   pwT {分野: [解いた, 正解]} (ずっと 残る。保護者レポート) ／ pwD {d, x} きょうの 経験 ／ pq {f, ab} まだ わたして いない「勉強の 力」 ／ gift [] まだ わたして いない おみやげ ／ zu {コーナー: こ数} ／ corD {d, n, g, c} ／ req {d, k, ok} ・ rqH [] ／ scs {学校: 回}
+ */
+const Power = (function () {
+  const SB = { math: ['算数', '#3a7ad0', '🧮', 'in'], sci: ['理科', '#3f9a4a', '🧪', 'pw'], jp: ['国語', '#d0453a', '📖', 'ki'], soc: ['社会', '#d0761a', '🗾', 'br'], eng: ['英語', '#7a4fc0', '🔤', 'ar'] };   // 最後 = いっしょに のびる なかまの 能力 (PET.ab)
+  const F = {
+    num: ['math', '🔢', '計算・数'], word: ['math', '📝', '文章題'], ratio: ['math', '🍰', '割合・比'], speed: ['math', '🚅', '速さ'], fig: ['math', '📐', '図形'], rule: ['math', '🎲', '規則・場合の 数'],
+    phys: ['sci', '⚡', '物理'], chem: ['sci', '⚗️', '化学'], bio: ['sci', '🌿', '生物'], earth: ['sci', '🌋', '地学'],
+    goi: ['jp', '🈶', '語句・漢字'], kimari: ['jp', '🧩', '文法'], yomi: ['jp', '🔍', '読解・注意力'],
+    geo: ['soc', '🗾', '地理'], his: ['soc', '🏯', '歴史'], civ: ['soc', '⚖️', '公民'],
+    voc: ['eng', '🔤', '英単語'], com: ['eng', '🎧', '読む・聞く'],
+  };
+  const FK = Object.keys(F), fOf = s => FK.filter(k => F[k][0] === s), MAIN = ['math', 'sci', 'jp', 'soc'];
+  // コーナー: [絵, 名前, おみやげの 絵, おみやげの 名前, のびる 教科, もらった ときの ひとこと, リクエストの ことば, ひらき方 (hub の id)]
+  const CR = {
+    juken: ['📚', '4教科 道場', '✏️', '合格 えんぴつ', 'math', 'これで 書くと、字が きりっと するよ!', '', 'juken'],
+    eiken: ['🥋', '英検道場', '📻', '英語の ラジオ', 'eng', 'Hello! って 聞こえた!', '', 'eiken'],
+    kanken: ['🈴', '漢検道場', '🖌️', '金の 筆', 'jp', '「龍」って 書いて みたい!', '漢字の 成り立ちの 話が 聞きたい!', 'kanken'],
+    word: ['🌳', 'ことばの 森', '🍃', 'ことばの 葉', 'eng', '葉っぱに 単語が 書いて ある!', '', ''],
+    scilab: ['🧪', '理科 実験室', '🫙', '光る 液体', 'sci', 'しゅわしゅわ… 何が とけて いるの?', '今日は 実験が したいな!', 'scilab'],
+    lab: ['🔎', 'ラボ探偵', '🧤', '実験 手ぶくろ', 'sci', 'これで 証拠を つかもう!', '証拠を さがす 話が 聞きたい!', 'lab'],
+    wxlab: ['🗺️', '天気図 実技道場', '🍥', '低気圧 あめ', 'sci', 'ぐるぐる… 左まきだ!', '等圧線の 読み方を 教えて!', 'wxlab'],
+    wxc: ['🌤️', 'お天気予報 チャレンジ', '🌂', 'にじ色の かさ', 'sci', 'あした 雨でも へいき!', 'あしたの 天気を 当てて ほしい!', 'wxc'],
+    scilad: ['🔬', '理科・社会 ラダー', '🔭', '小さな 望遠鏡', 'sci', '土星の 輪が 見えたよ!', '中学生の 理科を のぞいて みたい!', 'scilad'],
+    mathw: ['🌏', '算数・数学 ラダー', '🧊', 'ふしぎな 立方体', 'math', '切ると どんな 形に なるかな?', '世界の 子が とく 算数が 見たい!', 'mathworld'],
+    indian: ['🇮🇳', 'インド式 計算道場', '🪷', 'はすの 花', 'math', '計算が さらさら 流れるみたい!', '計算の ワザを 見せて!', 'indian'],
+    code: ['🔐', '暗号解読局', '🗝️', '暗号の カギ', 'math', 'このカギ、何を 開けるんだろう?', '暗号を といて ほしい!', 'code'],
+    chase: ['✈️', '世界追跡', '🧳', '旅の トランク', 'soc', 'シールが いっぱい! 次は どの 国?', '怪盗を 追いかける 話が 聞きたい!', 'world'],
+    japan: ['🗾', '日本列島 紀行', '🍡', 'ご当地 だんご', 'soc', 'もちもち! どこの 名物?', '日本の どこかへ 行って きて!', 'japan'],
+    time: ['⏳', 'タイムトラベル', '🏺', 'むかしの つぼ', 'soc', '何年前の ものか 当てて!', 'むかしの 人の 話が 聞きたい!', 'time'],
+    court: ['⚖️', 'こども裁判所', '🔔', '開廷の ベル', 'soc', '「しずかに!」チリンチリン!', '「異議あり!」を 聞かせて!', 'court'],
+    ndet: ['🗞️', 'ニュース探偵', '🗞️', '号外 新聞', 'jp', '事実と 意見、見分けられる?', 'グラフの わなを 見やぶって!', 'news2'],
+    wq: ['🌐', '世界の 国 クイズ', '🚩', '世界の 旗', 'soc', 'この 旗、どこの 国?', '新しい 国を 教えて!', 'wq'],
+    story: ['📖', 'メイン ストーリー', '💎', '知の カケラ', 'jp', 'きらっ! 色が もどって いく!', 'ブランクとの 対決は どう なった?', 'story'],
+    s3: ['🕵️', 'Season 3', '💌', '英語の 手紙', 'eng', 'Dear friend… って 書いて ある!', '英語の 事件の つづきが 気に なる!', 's3'],
+    news: ['📰', '英語ニュース', '📮', '外国の 切手', 'eng', '遠い 国から とどいたんだね!', '世界の ニュースを 読んで!', 'newsbox'],
+    case: ['🗂️', '事件ファイル', '🎖️', '名探偵の バッジ', 'jp', '「犯人は… きみだ!」なんてね!', '事件を 1つ 解いて ほしい!', 'case'],
+    eng: ['🔠', '英語の 練習', '🍪', 'ABC クッキー', 'eng', 'Aから 順番に 食べようっと!', '', 'eng'],
+    exam: ['📐', '試験対策', '🎴', '暗記カード', 'sci', 'ペラペラ… もう 1回!', '', 'mathLearn'],
+    mini: ['🎮', '学習 ミニゲーム', '🕹️', 'ゲームの メダル', 'math', 'ハイスコア 出た?', '', 'game'],
+  };
+  const PC = { pageEiken: 'eiken', pageKanken: 'kanken', pageIndian: 'indian', pageMathWorld: 'mathw', pageCodeLab: 'code', pageWorldChase: 'chase', pageLab: 'lab', pageWeatherCh: 'wxc', pageWxLab: 'wxlab', pageSciLab: 'scilab', pageStoryMain: 'story', pageJuken: 'juken', pageS3: 's3', pageNewsBox: 'news', pageWQ: 'wq', pageJapanTrip: 'japan', pageTimeTravel: 'time', pageNews2: 'ndet', pageJustice: 'court', pageMiniLearn: 'mini', pageGame: 'mini', pageFreeQuiz: 'mini', pageMathLearn: 'exam', pageWeaLearn: 'exam', pageScientistsLearn: 'exam', pageEng: 'eng', pageWriting: 'eng', pageGrammar: 'eng', pageComposition: 'eng', pagePhraseDict: 'eng', pageDaily: 'eng', pageNews: 'eng', pageCompound: 'eng', pagePet: '', pageHub: '', pageParent: '' };
+  // 分野を 教えない コーナーの きまり (コーナー → 教科の 名前)
+  const AF = { s3: 'com', code: 'rule', ndet: 'yomi', lab: 'chem', court: 'civ', math: 'word', mathw: 'num', indian: 'num', science: 'phys', weather: 'earth', english: 'voc', jp: 'goi', kanken: 'goi', lit: 'yomi', soc: 'civ', geo: 'geo', chase: 'geo', hist: 'his', money: 'civ', biz: 'civ', story: 'yomi', case: 'yomi' };
+  // 志望校 (精霊の 国の 中学校 — お話の 学校): need 教科の 力 (all = 合格力, each = 4教科 どれも), set 使う 問題, plan [算,理,国,社, 算の大問, 理の大問, 英単語], pass
+  const SC = {
+    waka: { n: 'わかば 学園', ic: '🌱', c: '#4f9a52', sub: '4教科を ひととおり。はじめての 受験に。', need: { all: 12 }, set: ['ms', 'jk', 'kk', 'so'], plan: [3, 3, 2, 2, 0, 0, 0], pass: .6, b: [], coin: 100 },
+    kazu: { n: 'すうり 中学', ic: '📐', c: '#3a6ac0', sub: '算数が 大好きな 子が 集まる。', need: { math: 30 }, set: ['nm', 'ns', 'nj', 'no'], plan: [8, 2, 0, 0, 1, 0, 0], pass: .65, b: ['math'], coin: 200 },
+    hosi: { n: 'ほしの 理科 中学', ic: '🔭', c: '#2f8a7a', sub: '屋上に 天文台が ある。実験が 毎日。', need: { sci: 30 }, set: ['nm', 'ns', 'nj', 'no'], plan: [2, 8, 0, 0, 0, 1, 0], pass: .65, b: ['sci'], coin: 200 },
+    koto: { n: 'ことのは 中学', ic: '📜', c: '#b0483a', sub: '大きな 図書館と、古い 本の におい。', need: { jp: 30, soc: 25 }, set: ['nm', 'ns', 'nj', 'no'], plan: [0, 0, 8, 5, 0, 0, 0], pass: .7, b: ['jp'], coin: 200 },
+    seka: { n: 'せかい 国際 中学', ic: '🌐', c: '#8a5ab8', sub: '世界中の 友だちと 学ぶ。英単語も 出る。', need: { soc: 35, eng: 30 }, set: ['nm', 'ns', 'nj', 'no'], plan: [0, 0, 3, 7, 0, 0, 6], pass: .7, b: ['soc', 'eng'], coin: 250 },
+    tepp: { n: 'てっぺん 中学', ic: '🏔️', c: '#a0641a', sub: '山の 上の 最難関。4教科 すべてが 問われる。', need: { all: 50, each: 42 }, set: ['nm', 'ns', 'nj', 'no'], plan: [6, 6, 4, 4, 1, 1, 0], pass: .75, b: ['math', 'sci', 'jp', 'soc'], coin: 500 },
+  };
+  const D = () => Coin.D(), today = () => Study.today(), lvOf = x => Math.min(99, Math.floor(4 * Math.sqrt(x || 0)));
+  function store() { const d = D(), p = d.cur; if (p) { if (!p.jp) { p.jp = d.pw0 || {}; d.pw0 = null; } return p.jp; } return d.pw0 || (d.pw0 = {}); }
+  const lv = k => lvOf(store()[k]), avg = L => (L.length ? Math.round(L.reduce((a, b) => a + b, 0) / L.length) : 0);
+  const subj = s => avg(fOf(s).map(lv)), total = () => avg(MAIN.map(subj));
+  const need = id => { const n = SC[id].need, o = []; Object.keys(n).forEach(k => { if (k === 'all') o.push(['合格力', total(), n[k], '#c0762a']); else if (k === 'each') { const w = MAIN.slice().sort((a, b) => subj(a) - subj(b))[0]; o.push(['いちばん 低い 教科 (' + SB[w][0] + ')', subj(w), n[k], SB[w][1]]); } else o.push([SB[k][0], subj(k), n[k], SB[k][1]]); }); return o; };
+  const ready = id => need(id).every(x => x[1] >= x[2]);
+  const weak = s => (s ? fOf(s) : FK.filter(k => MAIN.indexOf(F[k][0]) >= 0)).slice().sort((a, b) => lv(a) - lv(b))[0];
+
+  let pend = null, last = '';
+  const at = (f, w) => { pend = F[f] ? [f, w || 1, Date.now()] : null; };
+  const pageNow = () => document.querySelector('.page.active');
+  function corner(sub) { const p = pageNow(); if (!p) return ''; if (p.id === 'pagePet') return sub === 'vocab' ? 'word' : ''; if (p.id === 'pageMathWorld' && /science|soc/.test((p.dataset || {}).area || '')) return 'scilad'; return p.id in PC ? PC[p.id] : 'case'; }
+  function guess(area, sub, c) {
+    const p = pageNow(), fd = p && p.dataset && p.dataset.fd; if (F[fd]) return [fd, 1];
+    if (area === 'eiken') return sub === 'vocab' ? ['voc', .6] : /^mini/.test(sub || '') ? ['voc', .4] : ['com', 1];
+    if (/^mini/.test(sub || '')) return [sub === 'mini_element' ? 'chem' : area === 'soc' ? 'geo' : AF[area], .4];
+    if (p && p.id === 'pagePet') return [AF[area], .2];
+    return [(c !== 'case' && AF[c]) || AF[area], area === 'kanken' ? .6 : area === 'indian' ? .5 : 1];
+  }
+  // 1問ごと。もどり値 = のびた 分野の 名前 (お知らせに 出す)
+  function hit(area, ok, sub) {
+    const d = D(), c = corner(sub), P = pend && Date.now() - pend[2] < 1500 ? pend : guess(area, sub, c), f = P[0]; pend = null; if (ok && c) count(c);
+    if (!F[f]) return ''; const T = d.pwT || (d.pwT = {}), t = T[f] || (T[f] = [0, 0]); t[0]++; if (!ok) return ''; t[1]++; last = f; gain(f, P[1]); return F[f][2];
+  }
+  function gain(f, w) {
+    const d = D(), p = d.cur, S = store(), t = today(); if (!d.pwD || d.pwD.d !== t) d.pwD = { d: t, x: {} };
+    const x = d.pwD.x[f] || 0, sc = p && p.sc && SC[p.sc]; w *= x >= 40 ? .34 : 1; d.pwD.x[f] = Math.round((x + w) * 100) / 100; if (sc && sc.b.indexOf(F[f][0]) >= 0) w *= 1.2;
+    const a = lvOf(S[f]); S[f] = Math.round(((S[f] || 0) + w) * 100) / 100; const b = lvOf(S[f]); if (b === a) return;
+    const q = d.pq || (d.pq = { f: {}, ab: {} }); q.f[f] = (q.f[f] || 0) + b - a;
+    const n = Math.floor(b / 5) - Math.floor(a / 5), k = SB[F[f][0]][3]; if (n > 0) q.ab[k] = (q.ab[k] || 0) + n;
+    if (Math.floor(b / 10) > Math.floor(a / 10)) Coin.toast(F[f][1], '受験力 アップ!', '「' + F[f][2] + '」の 力が ' + Math.floor(b / 10) * 10 + 'に なった', 1);
+  }
+  const again = () => { if (last) gain(last, 1); };   // 前に まちがえた 問題を 直せた
+
+  // 数学・理科・社会 ラダーの 単元 → [分野, 学習記録の 教科]
+  const UF = { ratio: 'e5f e5l e6b ej7 ej8 ej9', speed: 'e5e e6l ej4 ej5 ej6', word: 'e5d e5o e6k ej1 ej2 ej10 ej12', fig: 'e4f e4g e4j e4k e5g e5h e5i e5j e5m e6c e6d e6e e6h', rule: 'e4i e4l e5n e6f e6g e6j ej3 ej11', chem: 'se sf sn ca cb cc cd', bio: 'sl sq sr sb1 sb3 sb4 sb5', earth: 'si sj sk sp sb2 sb6 sb7 sb8' };
+  function unit(u) {
+    const id = u.id, nm = u.name || ''; if (/^x/.test(id)) return [/^x(h|w|o|t|s)/.test(id) ? 'his' : /^x(g|r|m)/.test(id) ? 'geo' : 'civ', 'soc'];
+    const f = Object.keys(UF).find(k => (' ' + UF[k] + ' ').indexOf(' ' + id + ' ') >= 0), sci = typeof SCILAD !== 'undefined' && SCILAD.U.some(x => x.id === id); if (sci) return [f || 'phys', 'science']; if (f) return [f, 'mathw'];
+    return [/^e/.test(id) ? 'num' : /図形|おうぎ|四辺形|線分|中点連結|余弦|円|三平方|相似|合同|角|体積|面積|ベクトル|三角|座標|作図|球/.test(nm) ? 'fig' : /確率|場合|数列|関数|データ|規則|グラフ|比例|統計|順列|Σ|漸化|標本|代表値|四分位|n進法/.test(nm) ? 'rule' : /文章|利用/.test(nm) ? 'word' : /割合|濃度/.test(nm) ? 'ratio' : /速さ/.test(nm) ? 'speed' : 'num', 'mathw'];
+  }
+
+  // ───── コーナーの おみやげ: 1日 1回、10問 正解か 事件・課題の クリア ─────
+  const PER = 10;
+  function cd() { const d = D(), t = today(); if (!d.corD || d.corD.d !== t) d.corD = { d: t, n: {}, g: {}, c: {} }; return d.corD; }
+  function count(c) { if (!CR[c]) return; const o = cd(); o.n[c] = (o.n[c] || 0) + 1; if (o.n[c] >= PER) gift(c); }
+  function gift(c) {
+    const d = D(), o = cd(); if (o.g[c] || !CR[c]) return false; o.g[c] = 1; (d.gift = d.gift || []).push(c); if (d.gift.length > 40) d.gift.shift();
+    const r = req(), hitR = r && r.k === c && !r.ok; if (hitR) { r.ok = 1; Coin.add(30, true); }
+    Coin.toast(CR[c][2], hitR ? 'リクエスト たっせい! コイン +30' : 'おみやげを 見つけた!', '「' + CR[c][3] + '」を なかまに わたそう', !hitR); return true;
+  }
+  // 事件を 解いた・ノートを 完成した・予報を 出した … (c を 書かなければ いまの ページ)
+  function clear(c, f) { try { c = c || corner(); if (!CR[c]) return; const o = cd(); if (!o.c[c]) { o.c[c] = 1; Coin.add(15, true); } if (F[f]) gain(f, 3); gift(c); Coin.save(); } catch (e) {} }
+
+  // ───── 今日の リクエスト: 低い 教科に 効く コーナーを 多めに、さいきんの 5つは よける ─────
+  function req() {
+    const d = D(), t = today(); if (d.req && d.req.d === t && CR[d.req.k]) return d.req;
+    const H = d.rqH || (d.rqH = []), L = Object.keys(CR).filter(k => CR[k][6] && H.indexOf(k) < 0), W = ['math', 'sci'].sort((a, b) => subj(a) - subj(b))[0], n = Coin.dayNo();
+    const B = n % 2 ? L.filter(k => CR[k][4] === W) : L, P = B.length ? B : L, k = P[(n * 7 + 3) % P.length]; H.push(k); while (H.length > 5) H.shift();
+    return d.req = { d: t, k: k, ok: 0 };
+  }
+  function openCorner(k) {
+    if (k === 'word') return Pack.need(['pet', 'eiken'], () => Pet.open('word')); if (k === 'case') { const L = Hub._items().filter(x => x.cat === 'cases' || /^case_/.test(x.id)), o = L.filter(x => x.total && x.n < x.total), P = o.length ? o : L; return P[Coin.dayNo() % P.length].go(); }
+    if (k === 'story') return MainStory.open(1); if (k === 's3') return Season3.open();
+    const it = Hub._items().find(x => x.id === CR[k][7]); if (it) it.go();
+  }
+  // これまでの 勉強の 分 (はじめて 受験力を 見る とき 1回だけ。上げすぎない: 1分野 60 まで)
+  function seed() {
+    const d = D(); if (d.pwS || !d.cur) return false; d.pwS = 1; const S = store(), A = {}, v = State.v2 || {}, put = (f, n) => { if (F[f]) A[f] = (A[f] || 0) + n; };
+    try { const X = Juken._c, c = (v.juken || {}).c || {}; ['ms', 'so', 'kk', 'jk', 'nm', 'ns', 'nj', 'no'].forEach(id => { const R = (c[id] || {}).rec || {}, m = {}; X.UU(id).forEach(u => { m[u.id] = u.f; }); Object.keys(R).forEach(k => put(m[k.split(':')[0]], Math.min(3, R[k][2] || 0) * (X.C[id].nk ? 2 : 1))); });
+      const m = {}; Juken._items().r4.U.forEach(u => { m[u.id] = u.f; }); const R = ((v.juken || {}).r4 || {}).rec || {}; Object.keys(R).forEach(k => put(m[k.split(':')[0]], Math.min(3, R[k][2] || 0))); const G = ((v.juken || {}).agri || {}).rec || {}; Object.keys(G).forEach(k => put('geo', Math.min(3, G[k][2] || 0))); } catch (e) {}
+    put('voc', Object.keys(((v.eiken || {}).srs) || {}).length * .1); const s = Study.summary(90).sum, n = a => (s[a] || [0, 0])[1]; put('com', n('eiken') * .15); put('goi', n('kanken') * .15); put('num', n('indian') * .15 + n('mathw') * .1); put('geo', (n('geo') + n('chase')) * .2); put('his', n('hist') * .2); put('civ', (n('soc') + n('money') + n('biz')) * .1); put('earth', n('weather') * .2);
+    Object.keys(A).forEach(f => { S[f] = Math.round(((S[f] || 0) + Math.min(60, A[f])) * 100) / 100; }); Coin.save(); return Object.keys(A).length > 0;
+  }
+  const inherit = p => { const o = {}; Object.keys(p.jp || {}).forEach(k => { o[k] = Math.round(p.jp[k] * .3 * 100) / 100; }); D().pw0 = o; };   // 旅立ち: 3割の 経験を 次の 子へ
+  const tier = n => (n >= 15 ? 3 : n >= 5 ? 2 : n >= 1 ? 1 : 0);
+  return { unit: unit, SB: SB, F: F, FK: FK, CR: CR, SC: SC, MAIN: MAIN, PER: PER, fOf: fOf, lv: lv, lvOf: lvOf, subj: subj, total: total, need: need, ready: ready, weak: weak, at: at, hit: hit, again: again, clear: clear, gift: gift, cd: cd, req: req, open: openCorner, seed: seed, inherit: inherit, tier: tier, store: store, corner: corner };
 })();
 
 ;
@@ -30242,11 +30380,11 @@ const Coin = (function () {
 
   // ───── 右下の 小さな お知らせ ─────
   let pill = null, pt = 0, sum = 0;
-  function show(n) { if (!n || !document.body) return; if (!pill) { pill = document.createElement('div'); pill.className = 'coin-pill no-furi'; document.body.appendChild(pill); } sum += n; pill.innerHTML = '🪙 <b>+' + sum + '</b>'; pill.classList.add('show'); clearTimeout(pt); pt = setTimeout(() => { pill.classList.remove('show'); sum = 0; }, 1600); }
+  function show(n, f) { if (!n || !document.body) return; if (!pill) { pill = document.createElement('div'); pill.className = 'coin-pill no-furi'; document.body.appendChild(pill); } sum += n; pill.innerHTML = '🪙 <b>+' + sum + '</b>' + (f ? '<small>' + f + '</small>' : ''); pill.classList.add('show'); clearTimeout(pt); pt = setTimeout(() => { pill.classList.remove('show'); sum = 0; }, 1600); }
   let q = 0;
-  function toast(icon, a, b) { const el = document.createElement('div'); el.className = 'bg-toast coin-toast'; el.innerHTML = '<span class="bg-ti">' + icon + '</span><span><small>' + a + '</small><b>' + b + '</b></span>'; const w = q * 2700; q++; setTimeout(() => { document.body.appendChild(el); try { sfx('unlock'); } catch (e) {} setTimeout(() => el.classList.add('show'), 30); setTimeout(() => { el.classList.remove('show'); q--; setTimeout(() => el.remove(), 500); }, 2400); }, 500 + w); }
+  function toast(icon, a, b, soft) { if (soft && q > 0) return; const el = document.createElement('div'); el.className = 'bg-toast coin-toast'; el.innerHTML = '<span class="bg-ti">' + icon + '</span><span><small>' + a + '</small><b>' + b + '</b></span>'; const w = q * 2700; q++; setTimeout(() => { document.body.appendChild(el); try { sfx('unlock'); } catch (e) {} setTimeout(() => el.classList.add('show'), 30); setTimeout(() => { el.classList.remove('show'); q--; setTimeout(() => el.remove(), 500); }, 2400); }, 500 + w); }
 
-  function add(n, quiet) { const d = D(); n = Math.round(n); if (!n) return; d.coin += n; if (n > 0) { d.life += n; day().e += n; if (!quiet) show(n); } }
+  function add(n, quiet, f) { const d = D(); n = Math.round(n); if (!n) return; d.coin += n; if (n > 0) { d.life += n; day().e += n; if (!quiet) show(n, f); } }
   function spend(n) { const d = D(); if (d.coin < n) return false; d.coin -= n; save(); return true; }
   function step(k, c) {
     const o = day();
@@ -30258,10 +30396,11 @@ const Coin = (function () {
     if (!o.b && o.m.every(m => m[3])) { o.b = 1; add(ALL_BONUS, true); toast('🎉', '今日の ミッション 全部 クリア!', 'ボーナス コイン +' + ALL_BONUS); }
   }
   // 1問ごとに 呼ばれる (Study.log から)
-  function hit(area, ok) {
-    if (!ok || !area) return;
+  function hit(area, ok, sub) {
+    if (!area) return; let fn = ''; try { fn = Power.hit(area, ok, sub); } catch (e) {}   // 受験力・おみやげ (engine/power.js)
+    if (!ok) return;
     const g = grpOf(area), o = day(), d = D(); o.ar[g] = (o.ar[g] || 0) + 1;
-    const base = g === 'math' || g === 'sci' ? 2 : 1; add(o.ar[g] > FULL ? (base === 2 ? 1 : o.ar[g] % 2) : base);
+    const base = g === 'math' || g === 'sci' ? 2 : 1; add(o.ar[g] > FULL ? (base === 2 ? 1 : o.ar[g] % 2) : base, false, fn);
     step(g, 1);
     if (d.cur) { if (d.yr == null) d.yr = 3; d.yc = (d.yc || 0) + 1; if (d.yc >= 5) { d.yc = 0; d.yr = Math.min(10, d.yr + 1); } }   // れんしゅうの やる気
     if (d.gard) d.gard.forEach(g => { if (g.n < g.need) { g.n++; if (g.n === g.need) toast('🌾', 'はたけの 作物が みのった!', 'しゅうかくして あげよう'); } });
@@ -30271,7 +30410,7 @@ const Coin = (function () {
   function hard(k) { if (k !== 'dm') add(2); step(k === 'dm' ? 'dm' : 'h' + k, 1); }
   const word = () => step('word', 1);   // 英単語の 正解 (ことばの 森・英検 道場の 単語)
   // 復習の 正解: was = 前に まちがえた 問題を 直せた → コイン +1 (合わせて 3)
-  function review(was) { if (was) add(2, true); step('review', 1); }
+  function review(was) { if (was) { add(2, true); try { Power.again(); } catch (e) {} } step('review', 1); }
   // いそがしい日: のこりの ミッションを 3問に (週に 2回まで)
   function week() { const d = D(), n = dayNo(), w = Math.floor((n + 3) / 7); if (!d.lt || d.lt[0] !== w) d.lt = [w, 0]; return d.lt; }
   function light() { const L = week(), o = day(); if (L[1] >= 2 || o.lt) return false; L[1]++; o.lt = 1; o.m.forEach(m => { if (!m[3]) m[1] = 3; }); o.m.forEach(m => { if (!m[3] && m[2] >= 3) { m[2] = 2; step(m[0], 1); } }); save(); return true; }
@@ -30424,6 +30563,12 @@ const PetArt = (function () {
     }
     return '<svg viewBox="0 -26 320 346" class="pa ' + ('st' + st) + ' m-' + m + '"' + (size ? ' width="' + Math.round(size * 0.925) + '" height="' + size + '"' : '') + ' aria-hidden="true">' + defs + (st === 1 ? '' : '') + '<ellipse cx="160" cy="308" rx="' + (st === 0 ? 62 : 58) + '" ry="8" fill="#000" opacity=".13"/>' + g + '</svg>';
   }
+  // 志望校の 校章 (盾 + しるし)。制服の リボンと 学生ぼうは I に 足す
+  const EM = { waka: '<path d="M0 14V-4M0 2Q-16 2-15-14Q0-14 0 2ZM0-4Q2-18 15-16Q15-3 0-4Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>', kazu: '<path d="M-13 13V-14L15 13ZM-6 6H3L-6-3Z" fill="#fff" fill-rule="evenodd"/>', hosi: star(0, -1, 17, '#fff', 0), koto: '<path d="M0-9Q-8-15-17-12V11Q-8 8 0 14Q8 8 17 11V-12Q8-15 0-9Z" fill="#fff"/><path d="M0-8V12" stroke="#b0483a" stroke-width="2"/>', seka: '<circle r="15" fill="none" stroke="#fff" stroke-width="3"/><path d="M-15 0H15M0-15V15M0-15Q-12 0 0 15M0-15Q12 0 0 15" fill="none" stroke="#fff" stroke-width="2"/>', tepp: '<path d="M-18 13L-4-12L3 0L8-7L18 13Z" fill="#fff"/><path d="M-4-12V-19L6-16L-4-13" fill="#ffd54a" stroke="#ffd54a"/>' };
+  const shield = (id, c) => '<path d="M0-27Q14-20 25-21V2Q25 20 0 30Q-25 20-25 2V-21Q-14-20 0-27Z" fill="' + c + '" stroke="#fff6d8" stroke-width="4"/><path d="M0-30Q15-22 28-23V2Q28 23 0 33Q-28 23-28 2V-23Q-15-22 0-30Z" fill="none" stroke="#5a3a1a" stroke-width="2.5"/>' + (EM[id] || '');
+  const emblem = (id, size) => '<svg viewBox="-34 -36 68 74" width="' + Math.round(size * .92) + '" height="' + size + '" aria-hidden="true">' + shield(id, Power.SC[id].c) + '</svg>';
+  Object.keys(EM).forEach(k => { const c = Power.SC[k].c; I['sb_' + k] = { neck: P('M112 198Q160 236 208 198L214 212Q160 256 106 212Z', c) + P('M150 224L128 262L146 260L154 272L166 232Z', c) + P('M170 224L192 262L174 260L166 272L154 232Z', c) + '<g transform="translate(160 232) scale(.72)">' + shield(k, c) + '</g>' }; });
+  I.scap = { hat: P('M94 106Q86 66 160 58Q234 66 226 106Q160 88 94 106Z', '#1f2c4d') + P('M96 104Q160 84 224 104L222 116Q160 96 98 116Z', '#c9a032') + P('M106 114Q160 98 214 114Q206 130 160 124Q114 130 106 114Z', '#10182c') + star(160, 84, 11, '#ffd54a', 2) };
   // お店の 絵 (服だけ)
   const BOX = { hat: '56 20 208 120', face: '80 -44 160 104', neck: '90 184 140 100', back: '24 150 272 160', hand: '194 126 122 172' };
   function icon(k) { const it = I[k], s = Object.keys(BOX).find(x => it && it[x]); return s ? '<svg viewBox="' + BOX[s] + '" class="pa-ic" aria-hidden="true">' + it[s] + '</svg>' : ''; }
@@ -30434,7 +30579,7 @@ const PetArt = (function () {
   function unhsl(h, s, l) { const f = n => { const k = (n + h / 30) % 12; return (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * 255; }; return hx([f(0), f(8), f(4)]); }
   const mix = (a, b, t) => { const x = hsl(a), y = hsl(b); let d = y[0] - x[0]; if (d > 180) d -= 360; if (d < -180) d += 360; return unhsl((x[0] + d * t + 360) % 360, Math.min(.8, Math.max(.5, x[1] + (y[1] - x[1]) * t)), Math.max(.58, Math.min(.8, x[2] + (y[2] - x[2]) * t))); };
   function tone(body) { const r = h2(body); return { body: body, dark: hx(r.map(v => v * 0.8)), lite: hx(r.map(v => v + (255 - v) * 0.65)) }; }
-  return { draw: draw, icon: icon, SP: SP, FORM: FORM, I: I, mix: mix, tone: tone, _box: BOX };
+  return { draw: draw, icon: icon, emblem: emblem, SP: SP, FORM: FORM, I: I, mix: mix, tone: tone, _box: BOX };
 })();
 if (typeof module !== 'undefined') module.exports = PetArt;
 
@@ -33672,7 +33817,7 @@ const JapanTrip = (function () {
     return h + '</div>';
   }
   function arrest() {
-    const r = run, st = stars(r), d = data(); d.cleared[r.c.id] = Math.max(d.cleared[r.c.id] || 0, st); r.route.forEach(id => { d.seen[id] = 1; }); save();
+    const r = run, st = stars(r), d = data(); d.cleared[r.c.id] = Math.max(d.cleared[r.c.id] || 0, st); r.route.forEach(id => { d.seen[id] = 1; }); save(); Power.clear('japan', 'geo');
     try { if (typeof triggerConfetti === 'function') triggerConfetti(); } catch (e) {}
     sound('chime'); top();
     let h = header('🚨 事件 解決!', esc(r.c.title), 'cases');
@@ -33989,7 +34134,7 @@ const TimeTravel = (function () {
   function result(win) {
     const r = run, d = data(); top();
     const st = r.miss === 0 ? 3 : r.miss <= 1 ? 2 : 1;
-    if (win) { d.cleared[r.c.id] = Math.max(d.cleared[r.c.id] || 0, st); save(); try { if (typeof triggerConfetti === 'function') triggerConfetti(); } catch (e) {} }
+    if (win) { d.cleared[r.c.id] = Math.max(d.cleared[r.c.id] || 0, st); save(); Power.clear('time', 'his'); try { if (typeof triggerConfetti === 'function') triggerConfetti(); } catch (e) {} }
     sound(win ? 'chime' : 'wrong');
     let h = header(win ? '🚨 事件 解決!' : '💨 逃げられた…', esc(r.c.title), 'cases');
     h += '<div class="tt-hero"><img src="' + SP + (win ? 'koradon_greet_01' : 'korarin_greet_01') + '.webp" alt=""><div class="tt-say">' + (win ? '<b>コラドン:</b> クロノを つかまえた! 歴史の ゆがみは 全部 元に もどったぞ!' : '<b>コラリン:</b> クロノは 時の かなたへ にげました… 時代 図鑑で 復習して、もう一度!') + '</div></div>';
@@ -34298,7 +34443,7 @@ const CodeLab = (function () {
       if (!ok) b.classList.add('ng');
       sound(ok ? 'chime' : 'wrong');
       const st = r.miss === 0 ? 3 : r.miss <= 2 ? 2 : 1, d = data();
-      if (ok) { d.cleared[c.id] = Math.max(d.cleared[c.id] || 0, st); save(); try { if (typeof triggerConfetti === 'function') triggerConfetti(); } catch (e) {} }
+      if (ok) { d.cleared[c.id] = Math.max(d.cleared[c.id] || 0, st); save(); Power.clear('code', 'rule'); try { if (typeof triggerConfetti === 'function') triggerConfetti(); } catch (e) {} }
       $('clFb').innerHTML = ok ? '<div class="cl-ok">🔓 カチッ! 金庫が 開いた! 中から ブランク団の 計画書が 見つかった。</div><div class="cl-res">' + '⭐'.repeat(st) + '<span class="off">' + '☆'.repeat(3 - st) + '</span></div><button class="cl-go" data-go="cases">事件ファイルへ</button>'
         : '<div class="cl-ng">✗ 番号が ちがう… 正しくは ' + code + ' (' + rule[0] + ')。もう一度 事件に 挑戦しよう!</div><button class="cl-go" data-go="cases">事件ファイルへ</button>';
       bindGo(area());
@@ -34516,7 +34661,7 @@ const NewsDetective = (function () {
   function step() {
     const r = run, c = CASES[r.ci]; top();
     if (r.i >= c.steps.length) {
-      const st = r.miss === 0 ? 3 : r.miss <= 1 ? 2 : 1, d = data(); d.cleared[c.id] = Math.max(d.cleared[c.id] || 0, st); save();
+      const st = r.miss === 0 ? 3 : r.miss <= 1 ? 2 : 1, d = data(); d.cleared[c.id] = Math.max(d.cleared[c.id] || 0, st); save(); Power.clear('ndet', 'yomi');
       try { if (typeof triggerConfetti === 'function') triggerConfetti(); } catch (e) {}
       sound('chime');
       area().innerHTML = header('🗞 事件 解決!', esc(c.title), 'cases') + '<div class="nd-hero"><img src="' + SP + 'koradon_greet_01.webp" alt=""><div class="nd-say"><b>コラドン:</b> ブランク団の フェイクニュースを 全部 見ぬいた! 町の 人たちも 正しい 情報を 知る ことが できたぞ。</div></div><div class="nd-res">' + '⭐'.repeat(st) + '<span class="off">' + '☆'.repeat(3 - st) + '</span><div>まちがい ' + r.miss + '回</div></div><button class="nd-go" data-go="cases">事件ファイルへ</button>';
@@ -34822,7 +34967,7 @@ const KidsCourt = (function () {
   }
   function win() {
     const R = run, c = KC_CASES[R.ci], d = data(), st = R.miss === 0 ? 3 : R.miss <= 2 ? 2 : 1;
-    d.cleared[c.id] = Math.max(d.cleared[c.id] || 0, st); save();
+    d.cleared[c.id] = Math.max(d.cleared[c.id] || 0, st); save(); Power.clear('court', 'civ');
     try { if (typeof triggerConfetti === 'function') triggerConfetti(); } catch (e) {}
     sound('chime'); top();
     area().innerHTML = header('🏁 閉廷', esc(c.title), 'cases') + '<div class="kc-hero"><img src="' + SP + 'korarin_greet_01.webp" alt=""><div class="kc-say"><b>コラリン:</b> 証拠に もとづいて 正しい 判断が できました! 法律は、みんなが 安心して くらす ための ルールなんですね。</div></div><div class="kc-res">' + '⭐'.repeat(st) + '<span class="off">' + '☆'.repeat(3 - st) + '</span><div>まちがい ' + R.miss + '回</div></div><button class="kc-go" data-go="cases">法廷バトル 一覧へ</button>';
@@ -35478,7 +35623,7 @@ const CaseEngine = (function () {
               o.classList.add('answered');
               if (i === correct) o.classList.add('correct');
             });
-            sfx('unlock');
+            sfx('correct');
             let fbHtml = '<div class="sci-feedback ok">';
             fbHtml += '<div class="sci-feedback-h ok">🎉 正解!</div>';
             fbHtml += '<div class="sci-feedback-text">' + escapeHtml(step.puzzle.explanation) + '</div>';
@@ -35543,7 +35688,7 @@ const CaseEngine = (function () {
             // 클리어 처리
             State[cfg.clearedKey][st.caseIdx] = true;
             st.lastStars = calcStars(st);
-            GameV2.setStars(cfg.key, st.caseIdx, st.lastStars);
+            GameV2.setStars(cfg.key, st.caseIdx, st.lastStars); Power.clear('case');
             saveState();
             setTimeout(() => {
               st.phase = 'resolved';
@@ -37793,6 +37938,13 @@ const ParentReport = (function () {
     return '<section class="pr-card"><h3>🎯 毎日の ミッション (コラドンと なかまたち)</h3><div class="pr-kv"><span>クリア <b>' + done + '</b> / ' + ds.reduce((a, x) => a + (x[1] ? x[1].m.length : 0), 0) + '</span><span>全部 クリアした 日 <b>' + full + '</b>日</span><span>かせいだ コイン <b>' + earn + '</b></span><span>つづけて <b>' + Coin.streak() + '</b>日</span></div>' + (span === 7 ? '<table class="pr-tbl"><tbody>' + ds.map(x => '<tr><th>' + (+x[0].slice(5, 7)) + '/' + (+x[0].slice(8)) + '</th><td>' + (x[1] ? x[1].m.map(m => (m[3] ? '✅' : '▫️') + ' ' + esc(Coin.title(m)) + (m[3] ? '' : ' (' + m[2] + ')')).join('　') : '—') + '</td></tr>').join('') + '</tbody></table>' : '') + '</section>';
   }
 
+  // 受験の 分野ごとの 正答率 (全コーナーの 合計。engine/power.js)
+  function powerBlock() {
+    const T = Coin.D().pwT || {}, K = Power.FK.filter(k => T[k] && T[k][0]); if (!K.length) return '';
+    const P = k => Math.round(T[k][1] / T[k][0] * 100), W = K.filter(k => T[k][0] >= 20 && Power.F[k][0] !== 'eng').sort((a, b) => P(a) - P(b)).slice(0, 3);
+    return '<section class="pr-card"><h3>📊 受験の 分野ごとの 力 (全コーナーの 合計)</h3>' + (W.length ? '<p>いま 補強したい 分野: <b>' + W.map(k => Power.SB[Power.F[k][0]][0] + '「' + Power.F[k][2] + '」').join('、') + '</b></p>' : '') + '<table class="pr-tbl pr-areas"><thead><tr><th>分野</th><th>問題</th><th>正答率</th><th>受験力</th></tr></thead><tbody>' + K.map(k => '<tr><th>' + Power.SB[Power.F[k][0]][0] + ' ' + Power.F[k][2] + '</th><td>' + T[k][0] + '</td><td class="' + tone(P(k)) + '">' + P(k) + '%</td><td>' + Power.lv(k) + '</td></tr>').join('') + '</tbody></table><p class="pr-foot">「受験力」は 育成ゲームの 中の 数字で、正解の 積み重ねです。偏差値や 合格の 可能性を 表す ものでは ありません。</p></section>';
+  }
+
   function render() {
     const S = Study.summary(span), S7 = span === 7 ? S : Study.summary(7);
     const tot = S.days.reduce((a, d) => [a[0] + d.total[0], a[1] + d.total[1], a[2] + d.total[2]], [0, 0, 0]);
@@ -37802,6 +37954,7 @@ const ParentReport = (function () {
     h += '<section class="pr-card"><h3>📊 日ごとの 学習時間 (分)</h3>' + daysChart(S.days) + '</section>';
     const areas = Object.keys(S.sum).sort((a, b) => S.sum[b][2] - S.sum[a][2] || S.sum[b][0] - S.sum[a][0]);
     h += '<section class="pr-card"><h3>📚 分野別</h3>' + (areas.length ? '<table class="pr-tbl pr-areas"><thead><tr><th>分野</th><th>時間</th><th>問題</th><th>正答率</th></tr></thead><tbody>' + areas.map(a => { const v = S.sum[a], p = pct(v[1], v[0]); return '<tr><th>' + esc(Study.NAME[a] || a) + '</th><td>' + fmtMin(v[2]) + '</td><td>' + v[0] + '</td><td class="' + tone(p) + '">' + (p == null ? '—' : p + '%') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="pr-empty">この 期間の 記録は まだ ありません。</p>') + '</section>';
+    try { h += powerBlock(); } catch (e) {}
     try { h += petBlock(); } catch (e) {}
     try { h += lvBlock(); } catch (e) {}
     h += '<section class="pr-card"><h3>💡 おすすめ</h3><ul class="pr-tips">' + tips(S7.sum, S7.days).map(t => '<li>' + esc(t) + '</li>').join('') + '</ul></section>';
@@ -38161,7 +38314,7 @@ const MainStory = (function () {
       return;
     }
     talk(f.lines, f.name + 'の カケラ', () => {
-      D.got[f.id] = 1; save(); sfx('unlock');
+      D.got[f.id] = 1; save(); sfx('unlock'); Power.clear('story', 'yomi');
       fragView(f, true);
     });
   }
@@ -38228,13 +38381,14 @@ const MainStory = (function () {
         if (done) return; done = true;
         const ok = +b.dataset.o === Q.a;
         area().querySelectorAll('[data-o]').forEach(x => { x.disabled = true; if (+x.dataset.o === Q.a) x.classList.add('ok'); });
-        if (ok) { sfx('unlock'); B.hp--; } else { sfx('wrong'); b.classList.add('ng'); B.life--; }
+        const fd = [['英', 'com'], ['算', 'num'], ['地理', 'geo'], ['列島', 'geo'], ['暗号', 'rule'], ['ニュース', 'yomi'], ['法律', 'civ'], ['歴史', 'his'], ['科学', 'phys'], ['理科', 'phys'], ['推理', 'yomi']].find(x => st.name.indexOf(x[0]) >= 0); Power.at(fd ? fd[1] : 'yomi', 1);
+        if (ok) { sfx('correct'); B.hp--; } else { sfx('wrong'); b.classList.add('ng'); B.life--; }
         $('msFb').innerHTML = '<div class="' + (ok ? 'ms-good' : 'ms-bad') + '">' + (ok ? '⚡ 命中! ' + cfg.short + 'に 1ダメージ' : '💥 外れ… ハートが 1つ 減った') + '</div>' + (Q.exp ? '<p class="ms-small">' + esc(Q.exp) + '</p>' : '') + '<button class="ms-pri" id="msGo">次へ →</button>';
         $('msGo').onclick = () => {
           sfx('click');
           if (B.life <= 0) return talk(cfg.lose, cfg.name, () => map('💪 また 挑戦しよう!'));
           B.qi++; if (B.qi >= st.qs.length) { B.si++; B.qi = 0; }
-          if (B.si >= B.S.length) return cfg.onWin();
+          if (B.si >= B.S.length) { Power.clear('story', 'yomi'); return cfg.onWin(); }
           if (B.qi === 0) return stageBanner(ask);
           ask();
         };
@@ -38322,7 +38476,7 @@ const MainStory = (function () {
       const gb = $('msGo2'); if (gb) gb.onclick = () => { sfx('click'); stop(); try { g[1](); } catch (e) { map(); } };
       return;
     }
-    talk(f.lines, f.name + 'の カケラ', () => { D.got[f.id] = 1; save(); sfx('unlock'); view(true); });
+    talk(f.lines, f.name + 'の カケラ', () => { D.got[f.id] = 1; save(); sfx('unlock'); Power.clear('story', 'yomi'); view(true); });
   }
   function notes2() {
     const D = d2();
@@ -38438,7 +38592,7 @@ const NewsBox = (function () {
     $('nbArea').innerHTML = h; $('pageNewsBox').scrollTop = 0;
 
     const op = $('nbOpen'); if (op) op.onclick = () => { sfx('click'); };
-    const cl = $('nbClaim'); if (cl) cl.onclick = () => { const d = data(); if (d.tok[ymd()]) return; d.tok[ymd()] = 1; try { Coin.add(10); } catch (e) {} State.gameTokens = (State.gameTokens || 0) + 1; save(); sfx('correct'); menu();
+    const cl = $('nbClaim'); if (cl) cl.onclick = () => { const d = data(); if (d.tok[ymd()]) return; d.tok[ymd()] = 1; try { Coin.add(10); Power.clear('news', 'com'); } catch (e) {} State.gameTokens = (State.gameTokens || 0) + 1; save(); sfx('correct'); menu();
       const t = document.createElement('div'); t.className = 'nb-toast'; t.textContent = '🎮 ゲームトークン +1 (いま ' + State.gameTokens + '個)'; document.body.appendChild(t); setTimeout(() => t.remove(), 2400); };
     $('nbArea').querySelectorAll('[data-say]').forEach(b => b.onclick = () => sayEn(W[+b.dataset.say].en));
     const q1 = $('nbQuiz'); if (q1) q1.onclick = () => { sfx('click'); start(false); };
@@ -38568,6 +38722,11 @@ const Badges = (function () {
     ['ptcard', '📮', '旅の たつじん', 'えはがきを 12まい 集める', () => n((v2().pet || {}).card), 12, '学習'],
     ['ptm7', '🎯', 'ミッション 7日', '毎日の ミッションを 7日 つづけて クリア', () => safe(() => Coin.streak()), 7, '学習'],
     ['ptm30', '🌈', 'ミッション 30日', '毎日の ミッションを 30日 つづけて クリア', () => safe(() => Coin.streak()), 30, '学習'],
+    ['pw50', '📊', '合格力 50', '受験力の 合格力を 50に する', () => safe(() => Power.total()), 50, '学習'],
+    ['zu12', '🎁', 'おみやげ 12しゅるい', 'いろいろな コーナーの おみやげを 12しゅるい 集める', () => n((v2().pet || {}).zu), 12, '学習'],
+    ['zuAll', '🧳', 'おみやげ 名人', 'コーナーの おみやげを ぜんぶ 集める', () => n((v2().pet || {}).zu), () => safe(() => Object.keys(Power.CR).length) || 25, '学習'],
+    ['sch1', '🏫', '入学 おめでとう', '精霊が 志望校に 合格する', () => n((v2().pet || {}).scs), 1, '学習'],
+    ['schAll', '🏔️', '6校 全部 合格', '6つの 志望校 すべてに 合格する', () => n((v2().pet || {}).scs), 6, '学習'],
     ['jkms', '🧮', '算数の 型 50', '中学受験 算数で 50の 型を 覚える (3回 正解)', () => jkMas('ms'), 50, '算数・数学'],
     ['jkso', '🏛', '社会 100問', '中学受験 社会で 100問 覚える (3回 正解)', () => jkMas('so'), 100, '理科・社会'],
     ['jkkc', '👀', 'うっかり ゼロ', 'うっかり チェックで 20問 つづけて 正解', () => (((v2().juken || {}).c || {}).kk || {}).kc || 0, 20, '学習'],
