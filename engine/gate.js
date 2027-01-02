@@ -5,7 +5,7 @@
 (function () {
   const A = Juken.api, X = Juken._c, { show, head, quiz, go, snd, save, shuffle, setArea, EXTRA, $, esc } = A, NM = ['', '', 'こども', 'わかもの', 'おとな', '旅立ち'];
   // [算数, 理科, 国語, 社会, 算数の 大問, 理科の 大問, 合格の わりあい]
-  const PLAN = { 2: { 2: [3, 3, 0, 0, 0, 0, .6], 3: [4, 3, 2, 1, 0, 0, .7], 4: [4, 3, 2, 3, 1, 1, .7], 5: [5, 4, 3, 3, 1, 1, .75] }, 3: { 2: [5, 5, 0, 0, 0, 0, .7], 3: [5, 4, 3, 3, 1, 0, .75], 4: [6, 5, 4, 5, 1, 1, .8], 5: [8, 6, 4, 4, 1, 1, .8] } };
+  const PLAN = { 2: { 2: [2, 2, 2, 2, 0, 0, .6], 3: [3, 3, 3, 3, 0, 0, .7], 4: [3, 3, 3, 3, 1, 1, .7], 5: [4, 4, 4, 4, 1, 1, .75] }, 3: { 2: [3, 3, 3, 3, 0, 0, .7], 3: [4, 4, 4, 4, 1, 1, .75], 4: [5, 5, 5, 5, 1, 1, .8], 5: [6, 6, 6, 6, 1, 1, .8] } };   // 4教科は いつも 同じ 数
   const pet = () => Coin.D().cur, tgt = p => Math.min(5, p.st + 1), plan = p => (PLAN[Coin.lvl()] || PLAN[2])[tgt(p)];
   function near(id, L, k) { const g = X.S(id).gmax; for (let i = g; i <= 6; i++) { const Z = L.filter(o => (o.u || o).g <= i); if (Z.length >= k) return Z; } return L; }
   // ちがう 単元から 1問ずつ。苦手な 型を 先に 入れる
@@ -21,7 +21,7 @@
   function dai(id) { const d = Fresh.pick('dm:' + id, near(id, X.DM(id), 1), x => x.id); return X.dmItems(id, d).map(m => wrap(m, id, 'dm:' + d.id)); }
   function make(p) { const P = plan(p); let o = []; ['nm', 'ns', 'nj', 'no'].forEach((id, i) => { if (P[i]) o = o.concat(take(id, P[i])); }); if (P[4]) o = o.concat(dai('nm')); if (P[5]) o = o.concat(dai('ns')); return o.concat(words(enN())); }
   // 英単語: ことばの 森・英検 道場で 出会った 単語から (20語 以上 出会って いる とき)
-  const EN = { 2: 5, 3: 8 }, enN = () => { const s = ((State.v2 || {}).eiken || {}).srs || {}; return Object.keys(s).length >= 20 ? EN[Coin.lvl()] || 0 : 0; };
+  const EN = { 2: 3, 3: 5 }, enN = () => { const s = ((State.v2 || {}).eiken || {}).srs || {}; return Object.keys(s).length >= 20 ? EN[Coin.lvl()] || 0 : 0; };
   function words(n) {
     if (!n || !Pack.ready('eiken')) return []; const S = State.v2.eiken.srs, A = Object.keys(S).map(k => { const i = k.indexOf(':'), l = k.slice(0, i), w = Eiken._wordList(l).find(x => x.en === k.slice(i + 1)); return w && { l: l, w: w }; }).filter(Boolean);
     return Fresh.take('gate:en', A, n, x => x.w.en).map((x, j) => { const w = x.w, f = j % 2 ? 'en' : 'ja', O = [w[f]]; shuffle(Eiken._wordList(x.l).filter(y => y.pos === w.pos)).forEach(y => { if (O.length < 4 && O.indexOf(y[f]) < 0 && y.ja !== w.ja && y.en !== w.en) O.push(y[f]); }); return { q: j % 2 ? '「' + w.ja + '」を 英語で 言うと?' : '「' + w.en + '」の 意味は?', opts: O, exp: w.en + ' = ' + w.ja, tag: '🔤 英単語', cat: 'english', onAns: ok => { Eiken._wordMark(x.l, w.en, ok); if (ok) Coin.word(); } }; });

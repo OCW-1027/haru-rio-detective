@@ -32,14 +32,14 @@
   }
   function item(id, o, tag) {
     const c = C[id], u = o.u, T = u.icon + ' ' + u.name;
-    if (!c.gen) { const q = u.q[o.i]; return { q: q[0], opts: q[1], exp: q[2], fd: u.f, wt: c.nk ? 2 : 1, tag: tag === false ? '' : T, cat: c.cat, onAns: ok => { mark(o.k, ok, S(id).rec); hard(id, ok); } }; }
+    if (!c.gen) { const q = u.q[o.i]; return { q: q[0], opts: q[1], exp: q[2], fd: u.f, nk: c.nk, wt: c.nk ? 2 : 1, tag: tag === false ? '' : T, cat: c.cat, onAns: ok => { mark(o.k, ok, S(id).rec); hard(id, ok); } }; }
     const t = u.t[o.i], m = Fresh.gen(t[1]), w = (m.w || []).filter(x => x[0] !== m.a && x[0] >= 0);
-    return { fd: u.f, wt: c.nk ? 2 : 1, q: m.q, opts: m.opts || opts4(m.a, m.u, w), num: m.opts ? null : m.a, unit: m.u, svg: m.svg, steps: m.s, diag: w, tag: T + ' ・ ' + t[0], cat: c.cat, re: () => item(id, o), onAns: ok => { mark(o.k, ok, S(id).rec); hard(id, ok); } };
+    return { fd: u.f, nk: c.nk, wt: c.nk ? 2 : 1, q: m.q, opts: m.opts || opts4(m.a, m.u, w), num: m.opts ? null : m.a, unit: m.u, svg: m.svg, steps: m.s, diag: w, tag: T + ' ・ ' + t[0], cat: c.cat, re: () => item(id, o), onAns: ok => { mark(o.k, ok, S(id).rec); hard(id, ok); } };
   }
   const stat = (id, u) => { let ok = 0, ng = 0, mas = 0; const R = S(id).rec, K = keys(id, u); K.forEach(k => { const r = R[u.id + ':' + k]; if (r) { ok += r[2]; ng += r[3]; if (r[0] >= 3) mas++; } }); return { ok: ok, ng: ng, mas: mas, tot: K.length }; };
   const inR = (id, u) => u.g <= S(id).gmax;
   const due = id => { const R = S(id).rec, now = Date.now(); return all(id).filter(o => { const r = R[o.k]; return r && r[1] <= now && r[3] > 0 && r[0] < 3; }); };
-  EXTRA._mix = () => { const o = [], now = Date.now(); Object.keys(C).forEach(id => { const R = S(id).rec; all(id).forEach(x => { const r = R[x.k]; if (r && r[1] <= now) o.push({ x: () => item(id, x), k: id + x.k, ng: r[3] }); }); }); return o; };
+  EXTRA._mix = () => { const o = [], now = Date.now(); Object.keys(C).forEach(id => { const R = S(id).rec; all(id).forEach(x => { const r = R[x.k]; if (r && r[1] <= now) o.push({ x: () => item(id, x), s: C[id].cat, k: id + x.k, ng: r[3] }); }); }); return o; };
 
   // ───── コースの 入口 ─────
   function chart(id) {
@@ -191,9 +191,13 @@
     return '<button class="jk-big" style="--c:#c0504a" data-go="kc"><span class="jk-bi">👀</span><span><b>うっかり チェック</b><small>「正しくない もの」「2つ」「左から」… 問題文の 条件を 1つも 見のがさない 練習 · 毎回 新しい 問題 · 最高 ' + (s.kc || 0) + '問 連続</small></span></button><button class="jk-big" style="--c:#8a4a7a" data-go="ky"><span class="jk-bi">📜</span><span><b>読解 (物語・説明文)</b><small>' + KOKUGO.Y.length + '本 · ぬき出しは 字数と 1字ずつの ちがいまで 見る · ' + n + '本 完了</small></span></button>';
   }
   function careful() {
-    setArea('jp'); const G = KOKUGO.C, s = S('kk'), it = []; let run = 0; const n = Math.min(20, num()), ks = shuffle(Object.keys(G));
-    for (let i = 0; i < n; i++) { const m = Fresh.gen(G[ks[i % ks.length]]), f = ks[i % ks.length]; it.push({ q: m.q, opts: m.opts, svg: m.svg, exp: m.exp, diag: null, tag: '👀 うっかり チェック', fd: 'yomi', cat: 'jp', re: () => { const x = Fresh.gen(G[f]); return { q: x.q, opts: x.opts, svg: x.svg, exp: x.exp, tag: '👀 うっかり チェック', fd: 'yomi', cat: 'jp' }; }, onAns: ok => { run = ok ? run + 1 : 0; if (run > (s.kc || 0)) s.kc = run; } }); }
+    setArea('jp'); const s = S('kk'), it = kcItems(Math.min(20, num()));
     quiz({ title: '👀 うっかり チェック', rv: 1, back: 'c:kk', items: it, again: careful, resNote: ok => '最高 ' + (s.kc || 0) + '問 連続。まちがえた ときは「問題文の どの ことばを 見のがしたか」を 声に 出して 言おう。' });
+  }
+  function kcItems(n) {
+    const G = KOKUGO.C, s = S('kk'), it = []; let run = 0; const ks = shuffle(Object.keys(G));
+    for (let i = 0; i < n; i++) { const m = Fresh.gen(G[ks[i % ks.length]]), f = ks[i % ks.length]; it.push({ q: m.q, opts: m.opts, svg: m.svg, exp: m.exp, diag: null, tag: '👀 うっかり チェック', fd: 'yomi', cat: 'jp', re: () => { const x = Fresh.gen(G[f]); return { q: x.q, opts: x.opts, svg: x.svg, exp: x.exp, tag: '👀 うっかり チェック', fd: 'yomi', cat: 'jp' }; }, onAns: ok => { run = ok ? run + 1 : 0; if (run > (s.kc || 0)) s.kc = run; } }); }
+    return it;
   }
   function yList() {
     setArea('jp'); const rd = S('kk').rd || {};
@@ -251,5 +255,5 @@
   Object.assign(EXTRA, { dm: dmList, dmq: dmQuiz, nk: nkHome, mock: mock, jx: id => unit('jk.' + id), c: home, cu: unit, cq: unitQ, cday: daily, cweak: weak, cdiag: diag, cres: diagRes, cchal: chal, why: why, kc: careful, ky: yList, ky1: yRead });
   Object.keys(C).forEach(id => { if (!UU(id).length) return; LIST['c:' + id] = 1; const n = all(id).length; if (C[id].nk) return SUBJ[C[id].subj].mine.push(['c:' + id, C[id].icon, C[id].name, UU(id).length + '単元 · ' + n + (C[id].gen ? 'の 型 + 大問 ' + DM(id).length + ' · 灘・開成などの 入試で よく 出る 考え方 · 数字が 毎回 変わる' : '問 · 難関中の 入試レベル') + ' · 🎯 ミッションに 数える']); SUBJ[C[id].subj].mine.push(['c:' + id, C[id].icon, C[id].name, id === 'jk' ? '実験 ' + UU(id).length + ' · ' + n + 'の 型 + 大問 ' + DM(id).length + ' · もぎテスト · 数字が 毎回 変わる' : id === 'ms' ? UU(id).length + '単元 · ' + n + 'の 型 + 大問 ' + DM(id).length + ' · もぎテスト · 数字が 毎回 変わる · まちがいの 理由も 分かる' : id === 'so' ? UU(id).length + '単元 · ' + n + '問 · 地理・歴史・公民 · 弱点 さがし' : 'うっかり チェック・読解 ' + KOKUGO.Y.length + '本・ことばの きまり ' + n + '問']); });
   LIST.ky = 1; if (typeof KOKUGO !== 'undefined') SUBJ.jp.note = '';
-  LIST.nk = 1; Juken._c = { stat: stat, UU: UU, DM: DM, mockMake: mockMake, dmItems: dmItems, C: C, item: item, all: all, S: S, exErr: exErr };
+  LIST.nk = 1; Juken._c = { stat: stat, UU: UU, DM: DM, mockMake: mockMake, dmItems: dmItems, C: C, item: item, all: all, S: S, kcItems: kcItems, exErr: exErr };
 })();

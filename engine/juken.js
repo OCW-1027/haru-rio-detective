@@ -34,7 +34,7 @@ const Juken = (function () {
   function go(v) {
     stopTalk(); stopTimer(); stopPad();
     const p = page(); if (p && LIST[cur]) SCR[cur] = p.scrollTop;
-    cur = v;
+    cur = v; if (typeof BackNav !== 'undefined') BackNav.route('pageJuken', v);
     const [k, a] = v.split(':');
     const R = { home: home, subj: subj, agri: agriHome, ach: agriCh, amap: agriMap, atest: agriTest, r4: r4Home, ru: r4Unit, rq: r4UnitQuiz, rg: r4Gen, rday: r4Daily, rchal: r4Chal, rtips: r4Tips, rweak: r4Weak, mix: mixReview, agraph: agriGraph, aweak: agriWeak };
     (R[k] || EXTRA[k] || home)(a);
@@ -323,7 +323,7 @@ const Juken = (function () {
     save();
     let h = head(cfg.title, '結果', cfg.back) + '<div class="jk-card jk-res"><div class="jk-big">' + (pct === 100 ? '🏆' : pct >= 80 ? '🎉' : pct >= 50 ? '👍' : '💪') + '</div><p><b>' + n + '問中 ' + Z.ok + '問 正解 (' + pct + '%)</b></p>' + (cfg.resNote ? '<p class="jk-note">' + cfg.resNote(Z.ok, n) + '</p>' : '') + '</div>';
     if (Z.wrong.length) h += '<div class="jk-card"><div class="jk-ft">まちがえた 問題 (苦手 復習に 入りました)</div>' + Z.wrong.map(w => '<div class="jk-wr"><b>' + esc(w.q).replace(/\n/g, ' ') + '</b><span>→ ' + esc(w.opts[0]) + '</span></div>').join('') + '</div>';
-    h += '<button class="jk-primary" id="jkAgain">もう一度</button><button class="jk-secondary" data-go="' + cfg.back + '">もどる</button>';
+    h += '<button class="jk-primary" id="jkAgain">もう一度</button><button class="jk-secondary jk-bk">もどる</button>';
     show(h, () => { $('jkAgain').onclick = () => { snd('click'); cfg.again ? cfg.again() : quiz(cfg); }; });
   }
 
@@ -531,7 +531,11 @@ const mr = i => d.map[i] || [0, 0], ix = A.mapq.map((q, i) => i), order = Fresh.
   function mixReview() {
     setArea(''); const L = mixList();
     if (!L.length) return show(head('🔁 きょうの 復習', '', 'home') + '<div class="jk-card jk-res"><div class="jk-big">✨</div><p>いま 復習する 問題は ありません。<br>解いた 問題は、1日後 → 3日後 → 7日後 → 14日後 に ここへ もどって きます。まちがえた 問題は すぐに 出ます。</p></div><button class="jk-primary" data-go="rday">理科の 今日の 問題へ</button><button class="jk-secondary" data-go="atest">社会の 総合テストへ</button>');
-    quiz({ title: '🔁 きょうの 復習', rv: 1, back: 'home', items: Fresh.mix('jk:mix', [[L.filter(o => o.ng > 0), .6], [L.filter(o => !o.ng), .4]], D().n === 999 ? 50 : D().n, o => o.k).map(o => o.x ? o.x() : o.a ? agriItems([o.a], true)[0] : r4Items([o.r])[0]), again: mixReview });
+    // 教科ごとに 同じ 数ずつ (足りない 教科の 分は ほかから)
+    const N = D().n === 999 ? 50 : D().n, by = {}, P = []; L.forEach(o => { const s = o.a ? 'soc' : o.r ? 'sci' : o.s; (by[s] = by[s] || []).push(o); });
+    const S = shuffle(Object.keys(by)), c = {}; let m = 0; for (let go = 1; go && m < N;) { go = 0; S.forEach(s => { if (m < N && (c[s] || 0) < by[s].length) { c[s] = (c[s] || 0) + 1; m++; go = 1; } }); }
+    S.forEach(s => { if (c[s]) P.push(...Fresh.mix('jk:mix', [[by[s].filter(o => o.ng > 0), .6], [by[s].filter(o => !o.ng), .4]], c[s], o => o.k, N)); });
+    quiz({ title: '🔁 きょうの 復習', rv: 1, back: 'home', items: shuffle(P).map(o => o.x ? o.x() : o.a ? agriItems([o.a], true)[0] : r4Items([o.r])[0]), again: mixReview });
   }
   function r4Weak() {
     const keys = dueKeys(); if (!keys.length) { show(head('🔁 苦手 復習', '', 'r4') + '<div class="jk-card jk-res"><div class="jk-big">✨</div><p>いま 復習する 問題は ありません。<br>まちがえた 問題は 1日後・3日後・7日後に ここに 出てきます。</p></div><button class="jk-primary" data-go="rday">今日の 10問へ</button>'); return; }

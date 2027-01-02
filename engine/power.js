@@ -48,12 +48,12 @@ const Power = (function () {
   const AF = { s3: 'com', code: 'rule', ndet: 'yomi', lab: 'chem', court: 'civ', math: 'word', mathw: 'num', indian: 'num', science: 'phys', weather: 'earth', english: 'voc', jp: 'goi', kanken: 'goi', lit: 'yomi', soc: 'civ', geo: 'geo', chase: 'geo', hist: 'his', money: 'civ', biz: 'civ', story: 'yomi', case: 'yomi' };
   // 志望校 (精霊の 国の 中学校 — お話の 学校): need 教科の 力 (all = 合格力, each = 4教科 どれも), set 使う 問題, plan [算,理,国,社, 算の大問, 理の大問, 英単語], pass
   const SC = {
-    waka: { n: 'わかば 学園', ic: '🌱', c: '#4f9a52', sub: '4教科を ひととおり。はじめての 受験に。', need: { all: 12 }, set: ['ms', 'jk', 'kk', 'so'], plan: [3, 3, 2, 2, 0, 0, 0], pass: .6, b: [], coin: 100 },
+    waka: { n: 'わかば 学園', ic: '🌱', c: '#4f9a52', sub: '4教科を ひととおり。はじめての 受験に。', need: { all: 12 }, set: ['ms', 'jk', 'kk', 'so'], plan: [3, 3, 3, 3, 0, 0, 0], pass: .6, b: [], coin: 100 },
     kazu: { n: 'すうり 中学', ic: '📐', c: '#3a6ac0', sub: '算数が 大好きな 子が 集まる。', need: { math: 30 }, set: ['nm', 'ns', 'nj', 'no'], plan: [8, 2, 0, 0, 1, 0, 0], pass: .65, b: ['math'], coin: 200 },
     hosi: { n: 'ほしの 理科 中学', ic: '🔭', c: '#2f8a7a', sub: '屋上に 天文台が ある。実験が 毎日。', need: { sci: 30 }, set: ['nm', 'ns', 'nj', 'no'], plan: [2, 8, 0, 0, 0, 1, 0], pass: .65, b: ['sci'], coin: 200 },
     koto: { n: 'ことのは 中学', ic: '📜', c: '#b0483a', sub: '大きな 図書館と、古い 本の におい。', need: { jp: 30, soc: 25 }, set: ['nm', 'ns', 'nj', 'no'], plan: [0, 0, 8, 5, 0, 0, 0], pass: .7, b: ['jp'], coin: 200 },
     seka: { n: 'せかい 国際 中学', ic: '🌐', c: '#8a5ab8', sub: '世界中の 友だちと 学ぶ。英単語も 出る。', need: { soc: 35, eng: 30 }, set: ['nm', 'ns', 'nj', 'no'], plan: [0, 0, 3, 7, 0, 0, 6], pass: .7, b: ['soc', 'eng'], coin: 250 },
-    tepp: { n: 'てっぺん 中学', ic: '🏔️', c: '#a0641a', sub: '山の 上の 最難関。4教科 すべてが 問われる。', need: { all: 50, each: 42 }, set: ['nm', 'ns', 'nj', 'no'], plan: [6, 6, 4, 4, 1, 1, 0], pass: .75, b: ['math', 'sci', 'jp', 'soc'], coin: 500 },
+    tepp: { n: 'てっぺん 中学', ic: '🏔️', c: '#a0641a', sub: '山の 上の 最難関。4教科 すべてが 問われる。', need: { all: 50, each: 42 }, set: ['nm', 'ns', 'nj', 'no'], plan: [5, 5, 5, 5, 1, 1, 0], pass: .75, b: ['math', 'sci', 'jp', 'soc'], coin: 500 },
   };
   const D = () => Coin.D(), today = () => Study.today(), lvOf = x => Math.min(99, Math.floor(4 * Math.sqrt(x || 0)));
   function store() { const d = D(), p = d.cur; if (p) { if (!p.jp) { p.jp = d.pw0 || {}; d.pw0 = null; } return p.jp; } return d.pw0 || (d.pw0 = {}); }
@@ -112,7 +112,7 @@ const Power = (function () {
   // ───── 今日の リクエスト: 低い 教科に 効く コーナーを 多めに、さいきんの 5つは よける ─────
   function req() {
     const d = D(), t = today(); if (d.req && d.req.d === t && CR[d.req.k]) return d.req;
-    const H = d.rqH || (d.rqH = []), L = Object.keys(CR).filter(k => CR[k][6] && H.indexOf(k) < 0), W = ['math', 'sci'].sort((a, b) => subj(a) - subj(b))[0], n = Coin.dayNo();
+    const H = d.rqH || (d.rqH = []), L = Object.keys(CR).filter(k => CR[k][6] && H.indexOf(k) < 0), W = MAIN.slice().sort((a, b) => subj(a) - subj(b))[0], n = Coin.dayNo();
     const B = n % 2 ? L.filter(k => CR[k][4] === W) : L, P = B.length ? B : L, k = P[(n * 7 + 3) % P.length]; H.push(k); while (H.length > 5) H.shift();
     return d.req = { d: t, k: k, ok: 0 };
   }

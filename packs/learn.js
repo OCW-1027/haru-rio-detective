@@ -6867,7 +6867,7 @@ const MathWorld = (function () {
   }
 
   // ================= ホーム =================
-  function home() {
+  function home() { fromStudy = false;
     stop();
     const D = data();
     const sgStars = MW.SG.reduce((a, t) => a + (D.sg[t.id] >= 4 ? 1 : 0), 0), ru = Object.keys(D.ru).length, fm = Object.keys(D.fm).length;
@@ -6929,7 +6929,7 @@ const MathWorld = (function () {
     h += '<div class="mw-grid">';
     MW.SG.forEach(t => { const b = D.sg[t.id] || 0; h += '<button class="mw-card" data-sg="' + t.id + '"><span class="mw-ci">' + t.icon + '</span><span class="mw-cn">' + esc(t.name) + '</span><span class="mw-cs">' + (b >= 4 ? '🏅 ' : '') + b + ' / 5</span></button>'; });
     h += '</div>';
-    area().innerHTML = h; bindBack();
+    area().innerHTML = h; listView = area().firstElementChild; bindBack();
     area().querySelectorAll('[data-sg]').forEach(b => b.onclick = () => { sfx('click'); sgPlay(MW.SG.find(t => t.id === b.dataset.sg)); });
   }
   function sgPlay(t, skipLesson) {
@@ -6938,7 +6938,7 @@ const MathWorld = (function () {
       let h = head('📖 ' + t.icon + ' ' + esc(t.name), '一覧');
       h += '<div class="mw-rule">📏 ' + esc(t.rule) + '</div>' + Lesson.html('mw_' + t.id) + '<div class="mw-row"><button class="mw-primary" id="mwSgGo">✏ 5問 スタート</button></div>';
       area().innerHTML = h; bindBack(sgList); const pg = area().closest('.page'); if (pg) pg.scrollTop = 0;
-      $('mwSgGo').onclick = () => { sfx('click'); sgPlay(t, true); };
+      $('mwSgGo').onclick = () => { sfx('click'); sgPlay(t, true); run.sgl = 1; };
       return;
     }
     run = { t: t, i: 0, ok: 0, n: 5 };
@@ -6987,7 +6987,7 @@ const MathWorld = (function () {
     h += '<div class="mw-ru">';
     MW.RU.forEach((r, i) => { h += '<button class="mw-rub' + (D.ru[i] ? ' done' : '') + '" data-ru="' + i + '">' + (D.ru[i] ? '✓' : i + 1) + '</button>'; });
     h += '</div>';
-    area().innerHTML = h; bindBack();
+    area().innerHTML = h; listView = area().firstElementChild; bindBack();
     area().querySelectorAll('[data-ru]').forEach(b => b.onclick = () => { sfx('click'); ruPlay(+b.dataset.ru); });
   }
   function ruPlay(i) {
@@ -7071,14 +7071,15 @@ const MathWorld = (function () {
   }
 
   // ================= 勉強法 =================
-  function study() {
+  let fromStudy = false, listView = null;   // 世界の 勉強法 から 開いた 一覧は、戻ると 世界の 勉強法へ
+  function study() { fromStudy = false;
     stop();
     let h = head('🌏 世界の 勉強法');
     MW.STUDY.forEach(s => { h += '<div class="mw-study"><div class="mw-si">' + s.icon + '</div><div><b>' + esc(s.t) + '</b><p>' + esc(s.b) + '</p></div></div>'; });
     h += '<div class="mw-row"><button class="mw-primary" id="mwGoSg">🇸🇬 線分図を ためす</button><button class="mw-secondary" id="mwGoRu">🇷🇺 パズルを ためす</button></div>';
     area().innerHTML = h; bindBack();
-    $('mwGoSg').onclick = () => { sfx('click'); sgList(); };
-    $('mwGoRu').onclick = () => { sfx('click'); ruList(); };
+    $('mwGoSg').onclick = () => { sfx('click'); sgList(); fromStudy = true; };
+    $('mwGoRu').onclick = () => { sfx('click'); ruList(); fromStudy = true; };
   }
 
   // ================= 中学・高校 数学ラダー / 理科・社会 ラダー (L で 切り替え) =================
@@ -7161,7 +7162,7 @@ const MathWorld = (function () {
     h += Lesson.html(u.id) + '<div class="mw-row"><button class="mw-secondary" id="mwLsBack">← 例題に もどる</button><button class="mw-primary" id="mwLsGo">' + (u.ta ? '⏱ スタート' : '✏ 練習 10問') + '</button></div>';
     area().innerHTML = h; bindBack(() => ladUnit(u)); const pg = area().closest('.page'); if (pg) pg.scrollTop = 0;
     $('mwLsBack').onclick = () => { sfx('click'); ladUnit(u); };
-    $('mwLsGo').onclick = () => { sfx('click'); if (u.ta) { taStart(u); return; } run = { u: u, i: 0, ok: 0, n: 10, wrong: [] }; ladQ(); };
+    $('mwLsGo').onclick = () => { sfx('click'); if (u.ta) { taStart(u); return; } run = { u: u, les: 1, i: 0, ok: 0, n: 10, wrong: [] }; ladQ(); };
   }
   function ladQ() {
     const R = run; if (R.diag) R.u = R.units[R.i]; const u = R.u, p = ladMake(u); R.p = p; R.done = false; R.miss = 0;
@@ -7179,10 +7180,10 @@ const MathWorld = (function () {
     area().querySelectorAll('[data-ins]').forEach(b => { b.onmousedown = e => e.preventDefault(); b.onclick = () => { const e = $(lastF) || $('mwA1'); if (!e || e.disabled) return; e.value += b.dataset.ins; e.focus(); }; });
     if (p.type === 'choice') area().querySelectorAll('[data-ch]').forEach(b => b.onclick = () => ladAns(+b.dataset.ch === 0, b));
     else if (p.type === 'text') {
-      $('mwTGo').onclick = () => { const t = ($('mwT').value || '').replace(/\s/g, ''); if (t.length < 5) { $('mwT').classList.add('shake'); setTimeout(() => $('mwT').classList.remove('shake'), 400); return; }
+      $('mwTGo').onclick = () => { const t = ($('mwT').value || '').replace(/\s/g, ''); if (t.length < 5) { $('mwT').classList.add('shake'); setTimeout(() => { const e = $('mwT'); if (e) e.classList.remove('shake'); }, 400); return; }
         const hits = p.keys.map(g => g.some(k => t.indexOf(k.replace(/\s/g, '')) >= 0)); R.hits = hits; R.mine = $('mwT').value; ladAns(hits.every(Boolean)); };
     }
-    else if (p.type === 'num') { const go = () => { const v = parseAns($('mwA').value); if (v == null) { $('mwA').classList.add('shake'); setTimeout(() => $('mwA').classList.remove('shake'), 400); return; } ladAns(near(v, toVal(p.a))); };
+    else if (p.type === 'num') { const go = () => { const v = parseAns($('mwA').value); if (v == null) { $('mwA').classList.add('shake'); setTimeout(() => { const e = $('mwA'); if (e) e.classList.remove('shake'); }, 400); return; } ladAns(near(v, toVal(p.a))); };
       $('mwAGo').onclick = go; $('mwA').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }; if (!('ontouchstart' in window)) $('mwA').focus(); }
     else {
       const go = () => { const x = parseAns($('mwA1').value), y = parseAns($('mwA2').value); if (x == null || y == null) { ($('mwA1').value ? $('mwA2') : $('mwA1')).focus(); return; }
@@ -7246,6 +7247,8 @@ const MathWorld = (function () {
   }
 
   function open(where) {
+    fromStudy = false;
+    BackNav.rule('pageMathWorld', () => (run && run.les && area().querySelector('.mw-dots') ? () => ladLesson(run.u) : run && run.sgl && $('mwFig') ? () => sgPlay(run.t) : fromStudy && listView === area().firstElementChild ? study : null));
     showPage('pageMathWorld');
     if (where === 'sci') ladList(SCILAD); else if (where === 'lad') ladList(LADDER); else if (where === 'elem') ladList(ELAD); else ({ sg: sgList, ru: ruList, fm: fmList, study: study }[where] || home)();
     const p = $('pageMathWorld'); if (p) p.scrollTop = 0;

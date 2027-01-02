@@ -165,6 +165,7 @@ const WeatherChallenge = (function () {
       try {
         const c = city(p.city);
         const j = await getJSON(API + '?' + q({ latitude: c.lat, longitude: c.lon, daily: DAILY, past_days: 7, forecast_days: 1, timezone: 'Asia/Tokyo' }));
+        if (!box.isConnected) return;   // ほかの 画面へ 行った → 次に 開いた ときに 採点
         const a = dayRec(j, p.date); if (!a) continue;
         const sc = score(p, a), pro = p.pro ? score(p.pro, a) : null;
         d.done.push({ mode: 'live', city: p.city, date: p.date, p: { wx: p.wx, tmax: p.tmax, tmin: p.tmin }, a: { wx: a.wx, tmax: a.tmax, tmin: a.tmin }, score: sc, pro: pro });
@@ -180,8 +181,10 @@ const WeatherChallenge = (function () {
     const c = city(cityId), target = jstDate(1);
     if (data().preds.some(p => p.city === cityId && p.date === target)) { area().innerHTML = head('本番 予報') + '<div class="wx-box wx-center">' + esc(c.name) + 'の ' + jpDate(target) + ' は もう 予報したよ! あした 採点を 見に来てね。</div>'; return bindHead(); }
     area().innerHTML = head('本番 予報') + '<div class="wx-box wx-center">📡 気象データを 読み込み中…</div>'; bindHead();
+    const wait = area().firstElementChild, gone = () => area().firstElementChild !== wait;   // 読み込み中に 戻った → あとから 画面を 出さない
     let dt;
-    try { dt = await liveData(c); } catch (e) { area().innerHTML = head('本番 予報') + '<div class="wx-box wx-center">📡 データを 読み込めなかった… インターネットに つながっているか 確認してね。<br><small>' + esc(e.message) + '</small></div>'; return bindHead(); }
+    try { dt = await liveData(c); } catch (e) { if (gone()) return; area().innerHTML = head('本番 予報') + '<div class="wx-box wx-center">📡 データを 読み込めなかった… インターネットに つながっているか 確認してね。<br><small>' + esc(e.message) + '</small></div>'; return bindHead(); }
+    if (gone()) return;
     let h = head(esc(c.name) + ' ' + jpDate(target) + ' の 予報') + panel(dt, 'live') + HINTS + predictForm('📮 この 予報で 決定 (あした 採点)');
     area().innerHTML = h; bindHead();
     bindForm(dt, p => {
@@ -199,9 +202,11 @@ const WeatherChallenge = (function () {
     const back = 10 + Math.floor(Math.random() * 700);
     const day = jstDate(-back);
     area().innerHTML = head('練習モード') + '<div class="wx-box wx-center">📡 過去の データを 読み込み中…</div>'; bindHead();
+    const wait = area().firstElementChild, gone = () => area().firstElementChild !== wait;   // 読み込み中に 戻った → あとから 画面を 出さない
     let dt;
-    try { dt = await archiveData(c, day); } catch (e) { area().innerHTML = head('練習モード') + '<div class="wx-box wx-center">📡 データを 読み込めなかった… <br><small>' + esc(e.message) + '</small></div>'; return bindHead(); }
+    try { dt = await archiveData(c, day); } catch (e) { if (gone()) return; area().innerHTML = head('練習モード') + '<div class="wx-box wx-center">📡 データを 読み込めなかった… <br><small>' + esc(e.message) + '</small></div>'; return bindHead(); }
     const target = addDays(day, 1);
+    if (gone()) return;
     let h = head('練習: ' + esc(c.name) + ' ' + jpDate(day) + ' の 次の日は?') + panel(dt, 'archive') + HINTS + predictForm('✅ 予報して 答え合わせ');
     area().innerHTML = h; bindHead();
     bindForm(dt, p => {
@@ -2525,7 +2530,7 @@ const LabDetective = (function () {
     area().innerHTML = h;
     area().querySelectorAll('[data-i]').forEach(b => b.onclick = () => { sfx('click'); startCase(CASES[+b.dataset.i]); });
   }
-  function head(t) { return '<div class="lb-head"><button class="lb-back" id="lbBack">← 事件一覧</button><div class="lb-title">' + t + '</div></div>'; }
+  function head(t) { inLab = false; return '<div class="lb-head"><button class="lb-back" id="lbBack">← 事件一覧</button><div class="lb-title">' + t + '</div></div>'; }
   function bindHead() { const b = document.getElementById('lbBack'); if (b) b.onclick = () => { sfx('click'); list(); }; }
   function susPic(c, s) { return art(IMG + 'sus_' + c.id + '_' + s.id + '.webp', '<span class="lb-face">' + s.face + '</span>', 'lb-sp'); }
   const needTest = c => c.suspects.filter(s => s.test);
@@ -2541,6 +2546,7 @@ const LabDetective = (function () {
     return h + '</div>';
   }
   function evidenceBox(c) { return '<div class="lb-box lb-evi"><div class="lb-h2">🔎 証拠</div><ul>' + c.evidence.map(e => '<li>' + e + '</li>').join('') + '</ul></div>'; }
+  let inLab = false;   // 実験室 → 戻る → 事件の ページ (engine/back-nav.js)
   function caseView() {
     stop();
     const c = cur.c;
@@ -2566,7 +2572,7 @@ const LabDetective = (function () {
     h += '<div class="lb-box"><div class="lb-h2">🧾 証言の 検証</div><div id="lbVer"></div></div>';
     h += '<div class="lb-box"><div class="lb-h2">📓 実験ノート</div><div id="lbNotes" class="lb-notes"></div></div>';
     h += '<button class="lb-primary" id="lbSolve">🕵 推理する</button><div id="lbGate"></div>';
-    area().innerHTML = h; bindHead();
+    area().innerHTML = h; inLab = true; bindHead();
     ({ pendulum: simPendulum, circuit: simCircuit, dissolve: simDissolve, plant: simPlant, spring: simSpring })[c.sim](document.getElementById('lbSim'));
     renderNotes(); renderVer();
     document.getElementById('lbFile').onclick = () => { sfx('click'); caseView(); };
@@ -2798,7 +2804,7 @@ const LabDetective = (function () {
     document.getElementById('lbList').onclick = () => { sfx('click'); list(); };
   }
 
-  function open() { showPage('pageLab'); list(); const p = document.getElementById('pageLab'); if (p) p.scrollTop = 0; }
+  function open() { BackNav.rule('pageLab', () => (inLab && cur ? caseView : null)); showPage('pageLab'); list(); const p = document.getElementById('pageLab'); if (p) p.scrollTop = 0; }
   return { open: open, stop: stop, _speechTexts: () => CASES.flatMap(c => c.vocab.map(v => ['N', v[0]])), _cases: CASES, _solub: solub, _period: period, _lag: dayLagMin, _circuit: circuit, _dissolve: dissolve, _cur: () => cur };
 })();
 

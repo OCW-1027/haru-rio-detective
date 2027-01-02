@@ -1371,9 +1371,9 @@ const R56_GEN = (function () {
       if (t === 1) return { q: H + '酸化した もの ' + r1(S * k) + 'g に ふくまれる 酸素は 何g?', a: r1(o * k), u: 'g', c: [r1(m * k), r1(S * k / 2), o], steps: ['酸素は 全体の ' + S + '分の' + o, r1(S * k) + ' × ' + o + ' ÷ ' + S + ' = ' + r1(o * k) + 'g'] };
       const tot = m * 4, ox = o * pick([1, 2, 3]), left = tot - ox / o * m; return { q: H + nm + ' ' + tot + 'g を 熱したら ' + (tot + ox) + 'g に なった。まだ 酸化して いない ' + nm + 'は 何g?', a: left, u: 'g', c: [ox, tot - left === left ? left + 3 : tot - left, tot - ox === left ? left + 1 : tot - ox], steps: ['ふえた ' + ox + 'g が 酸素', '酸化した ' + nm + ' = ' + ox + ' × ' + m + ' ÷ ' + o + ' = ' + (tot - left) + 'g', tot + ' − ' + (tot - left) + ' = ' + left + 'g'] };
     } },
-    circ: { name: '電熱線・電流', make() {
+    circ: { name: '電熱線・電流', make: function mk() {
       const t = rnd(3);
-      if (t === 0) { const L = pick([1, 2, 3, 4]), S = pick([1, 2, 3, 4, 6]), b = pick([1.2, 2.4]); const a = r1(b * S / L); if (L === S || Math.abs(a - b * S / L) > 1e-9) return this.make(); return { q: '長さ 1・断面積 1 の 電熱線に ' + b + 'A 流れる。長さ ' + L + '倍・断面積 ' + S + '倍 の 電熱線では 何A? (同じ 電池)', a: a, u: 'A', c: [r1(b * L / S), r1(b * S * L), b], steps: ['長さに 反比例、断面積に 比例', b + ' × ' + S + ' ÷ ' + L + ' = ' + a + 'A'] }; }
+      if (t === 0) { const L = pick([1, 2, 3, 4]), S = pick([1, 2, 3, 4, 6]), b = pick([1.2, 2.4]); const a = r1(b * S / L); if (L === S || Math.abs(a - b * S / L) > 1e-9) return mk(); return { q: '長さ 1・断面積 1 の 電熱線に ' + b + 'A 流れる。長さ ' + L + '倍・断面積 ' + S + '倍 の 電熱線では 何A? (同じ 電池)', a: a, u: 'A', c: [r1(b * L / S), r1(b * S * L), b], steps: ['長さに 反比例、断面積に 比例', b + ' × ' + S + ' ÷ ' + L + ' = ' + a + 'A'] }; }
       if (t === 1) { const x = pick([0.2, 0.3, 0.4, 0.5]), y = pick([0.6, 0.7, 0.8]); return { q: '並列の 2つの 枝に ' + x + 'A と ' + y + 'A。電池から 出る 電流は 何A?', a: r1(x + y), u: 'A', c: [r1(y - x), y, r1(x * 2 + y)], steps: [x + ' + ' + y + ' = ' + r1(x + y) + 'A'] }; }
       const d = pick([2, 3, 4]), m = pick([2, 3, 5]), k = pick([2, 3, 4]); return { q: '電熱線で 水 100g を ' + m + '分 あたためると ' + d * k + '℃ 上がった。同じ 電熱線で 水 ' + 100 * k + 'g を ' + m + '分 あたためると 何℃ 上がる?', a: d, u: '℃', c: [d * k, d * k * k, d + 1], steps: ['熱の 量は 同じ、水は ' + k + '倍 → 温度は ' + k + '分の1', d * k + ' ÷ ' + k + ' = ' + d + '℃'] };
     } },
@@ -1446,7 +1446,7 @@ const Juken = (function () {
   function go(v) {
     stopTalk(); stopTimer(); stopPad();
     const p = page(); if (p && LIST[cur]) SCR[cur] = p.scrollTop;
-    cur = v;
+    cur = v; if (typeof BackNav !== 'undefined') BackNav.route('pageJuken', v);
     const [k, a] = v.split(':');
     const R = { home: home, subj: subj, agri: agriHome, ach: agriCh, amap: agriMap, atest: agriTest, r4: r4Home, ru: r4Unit, rq: r4UnitQuiz, rg: r4Gen, rday: r4Daily, rchal: r4Chal, rtips: r4Tips, rweak: r4Weak, mix: mixReview, agraph: agriGraph, aweak: agriWeak };
     (R[k] || EXTRA[k] || home)(a);
@@ -1735,7 +1735,7 @@ const Juken = (function () {
     save();
     let h = head(cfg.title, '結果', cfg.back) + '<div class="jk-card jk-res"><div class="jk-big">' + (pct === 100 ? '🏆' : pct >= 80 ? '🎉' : pct >= 50 ? '👍' : '💪') + '</div><p><b>' + n + '問中 ' + Z.ok + '問 正解 (' + pct + '%)</b></p>' + (cfg.resNote ? '<p class="jk-note">' + cfg.resNote(Z.ok, n) + '</p>' : '') + '</div>';
     if (Z.wrong.length) h += '<div class="jk-card"><div class="jk-ft">まちがえた 問題 (苦手 復習に 入りました)</div>' + Z.wrong.map(w => '<div class="jk-wr"><b>' + esc(w.q).replace(/\n/g, ' ') + '</b><span>→ ' + esc(w.opts[0]) + '</span></div>').join('') + '</div>';
-    h += '<button class="jk-primary" id="jkAgain">もう一度</button><button class="jk-secondary" data-go="' + cfg.back + '">もどる</button>';
+    h += '<button class="jk-primary" id="jkAgain">もう一度</button><button class="jk-secondary jk-bk">もどる</button>';
     show(h, () => { $('jkAgain').onclick = () => { snd('click'); cfg.again ? cfg.again() : quiz(cfg); }; });
   }
 
@@ -1943,7 +1943,11 @@ const mr = i => d.map[i] || [0, 0], ix = A.mapq.map((q, i) => i), order = Fresh.
   function mixReview() {
     setArea(''); const L = mixList();
     if (!L.length) return show(head('🔁 きょうの 復習', '', 'home') + '<div class="jk-card jk-res"><div class="jk-big">✨</div><p>いま 復習する 問題は ありません。<br>解いた 問題は、1日後 → 3日後 → 7日後 → 14日後 に ここへ もどって きます。まちがえた 問題は すぐに 出ます。</p></div><button class="jk-primary" data-go="rday">理科の 今日の 問題へ</button><button class="jk-secondary" data-go="atest">社会の 総合テストへ</button>');
-    quiz({ title: '🔁 きょうの 復習', rv: 1, back: 'home', items: Fresh.mix('jk:mix', [[L.filter(o => o.ng > 0), .6], [L.filter(o => !o.ng), .4]], D().n === 999 ? 50 : D().n, o => o.k).map(o => o.x ? o.x() : o.a ? agriItems([o.a], true)[0] : r4Items([o.r])[0]), again: mixReview });
+    // 教科ごとに 同じ 数ずつ (足りない 教科の 分は ほかから)
+    const N = D().n === 999 ? 50 : D().n, by = {}, P = []; L.forEach(o => { const s = o.a ? 'soc' : o.r ? 'sci' : o.s; (by[s] = by[s] || []).push(o); });
+    const S = shuffle(Object.keys(by)), c = {}; let m = 0; for (let go = 1; go && m < N;) { go = 0; S.forEach(s => { if (m < N && (c[s] || 0) < by[s].length) { c[s] = (c[s] || 0) + 1; m++; go = 1; } }); }
+    S.forEach(s => { if (c[s]) P.push(...Fresh.mix('jk:mix', [[by[s].filter(o => o.ng > 0), .6], [by[s].filter(o => !o.ng), .4]], c[s], o => o.k, N)); });
+    quiz({ title: '🔁 きょうの 復習', rv: 1, back: 'home', items: shuffle(P).map(o => o.x ? o.x() : o.a ? agriItems([o.a], true)[0] : r4Items([o.r])[0]), again: mixReview });
   }
   function r4Weak() {
     const keys = dueKeys(); if (!keys.length) { show(head('🔁 苦手 復習', '', 'r4') + '<div class="jk-card jk-res"><div class="jk-big">✨</div><p>いま 復習する 問題は ありません。<br>まちがえた 問題は 1日後・3日後・7日後に ここに 出てきます。</p></div><button class="jk-primary" data-go="rday">今日の 10問へ</button>'); return; }
@@ -2777,11 +2781,11 @@ KOKUGO.C = (function () {
   const K = [['ゆい', '女'], ['そら', '男'], ['あおい', '女'], ['はると', '男'], ['めい', '女'], ['りく', '男']];
   return {
     fruit() { const E = ['🍎', '🍊', '🍌'], N = { '🍎': 'りんご', '🍊': 'みかん', '🍌': 'バナナ' }; for (;;) { const L = [...Array(8)].map(() => [pick(E), 1 + rnd(30)]), no = pick(E), M = L.filter(x => x[0] !== no), Q = L.filter(x => x[0] === no); if (M.length < 3 || Q.length < 2 || new Set(L.map(x => x[1])).size < 8) continue; const big = rnd(2), f = a => (big ? Math.max(...a.map(x => x[1])) : Math.min(...a.map(x => x[1]))); const a = f(M), all = f(L), q = f(Q); return { q: N[no] + 'では ない ものの 中で、いちばん ' + (big ? '大きい' : '小さい') + ' 数は?', svg: grid(L.map(x => x[0] + x[1])), opts: four(a, [q, all, (big ? Math.min : Math.max)(...M.map(x => x[1])), M[0][1], M[1][1], L[0][1]]), exp: '「' + N[no] + 'では ない」が 条件。' + N[no] + 'を 指で かくすと 見やすい。' }; } },
-    eq() { const ng = rnd(2), mk = ok => { const a = 6 + rnd(40), b = 3 + rnd(30), t = rnd(3), v = t === 0 ? a + b : t === 1 ? a + b : a * (b % 8 + 2); const e = ok ? 0 : pick([-10, 10, 1, -1]); return t === 1 ? (v + e) + ' − ' + b + ' = ' + a : t === 0 ? a + ' + ' + b + ' = ' + (v + e) : a + ' × ' + (b % 8 + 2) + ' = ' + (v + e); }; const s = [mk(!ng), mk(ng), mk(ng), mk(ng)]; if (new Set(s).size < 4) return this.eq(); return { q: '計算が ' + (ng ? 'まちがって いる' : '正しい') + ' ものを 1つ えらびなさい。', opts: s, exp: '「' + (ng ? 'まちがって いる' : '正しい') + 'もの」に まるを つけてから 計算する。1つ目で 決めずに 全部 たしかめる。' }; },
+    eq() { const ng = rnd(2), mk = ok => { const a = 6 + rnd(40), b = 3 + rnd(30), t = rnd(3), v = t === 0 ? a + b : t === 1 ? a + b : a * (b % 8 + 2); const e = ok ? 0 : pick([-10, 10, 1, -1]); return t === 1 ? (v + e) + ' − ' + b + ' = ' + a : t === 0 ? a + ' + ' + b + ' = ' + (v + e) : a + ' × ' + (b % 8 + 2) + ' = ' + (v + e); }; const s = [mk(!ng), mk(ng), mk(ng), mk(ng)]; if (new Set(s).size < 4) return KOKUGO.C.eq(); return { q: '計算が ' + (ng ? 'まちがって いる' : '正しい') + ' ものを 1つ えらびなさい。', opts: s, exp: '「' + (ng ? 'まちがって いる' : '正しい') + 'もの」に まるを つけてから 計算する。1つ目で 決めずに 全部 たしかめる。' }; },
     range() { const lo = 10 + rnd(4) * 5, hi = lo + 10 + rnd(3) * 5, L = sh([lo, hi, lo - 1 - rnd(5), hi + 1 + rnd(6), lo + 1 + rnd(3), hi - 1 - rnd(3), lo + 5, lo - 6]), t = rnd(4), A = ['以上', 'より 大きく', '以上', 'より 大きく'][t], B = ['未満', '以下', '以下', '未満'][t]; const a = L.filter(v => (A === '以上' ? v >= lo : v > lo) && (B === '以下' ? v <= hi : v < hi)).length, b2 = L.filter(v => v >= lo && v <= hi).length, b3 = L.filter(v => v > lo && v < hi).length; return { q: lo + ' ' + A + ' ' + hi + ' ' + B + 'の 数は 何個?', svg: grid(L), opts: four(a, [b2, b3, a + 1, a - 1]), exp: '「以上・以下」は その 数を ふくむ。「未満・より 大きい」は ふくまない。はしの ' + lo + ' と ' + hi + ' に 気を つける。' }; },
     order() { const L = []; while (L.length < 6) { const v = 10 + rnd(89); if (L.indexOf(v) < 0) L.push(v); } const k = 2 + rnd(3), big = rnd(2), up = L.slice().sort((a, b) => a - b), dn = up.slice().reverse(), S = big ? dn : up, w = '左から ' + k + '番目'; const t = rnd(3); if (t === 0) return { q: k + '番目に ' + (big ? '大きい' : '小さい') + ' 数は?', svg: grid(L), opts: four(S[k - 1], [(big ? up : dn)[k - 1], S[k], S[k - 2], L[k - 1]]), exp: '「' + (big ? '大きい' : '小さい') + '」方から 数える。「' + k + '番目」を 忘れて いちばんを 選ばない。' }; const l = rnd(2); return { q: (l ? '左' : '右') + 'から ' + k + '番目の 数と、いちばん ' + (big ? '大きい' : '小さい') + ' 数の 和は?', svg: grid(L), opts: four((l ? L[k - 1] : L[6 - k]) + S[0], [(l ? L[6 - k] : L[k - 1]) + S[0], (l ? L[k - 1] : L[6 - k]) + S[5], (l ? L[k] || 0 : L[5 - k] || 0) + S[0]]), exp: '「' + (l ? '左' : '右') + 'から ' + k + '番目」と「いちばん ' + (big ? '大きい' : '小さい') + '」。2つの 条件に それぞれ 線を 引く。' }; },
     person() { for (;;) { const P = sh(K).slice(0, 5).map(k => ({ n: k[0], s: k[1], p: pick(['犬', 'ねこ', 'なし']), a: 9 + rnd(4) })), pt = pick(['犬', 'ねこ']), sx = pick(['男', '女']), m = P.filter(x => x.p !== pt && x.s === sx); if (m.length !== 1) continue; const o = sh(P.filter(x => x !== m[0])).slice(0, 3).map(x => x.n); return { q: pt + 'を かって いない ' + sx + 'の子は だれ?', svg: '<table class="jk-tbl sm"><tr><th>名前</th><th></th><th>ペット</th><th>年</th></tr>' + P.map(x => '<tr><td>' + x.n + '</td><td>' + x.s + '</td><td>' + x.p + '</td><td>' + x.a + '才</td></tr>').join('') + '</table>', opts: [m[0].n].concat(o), exp: '条件は 2つ: 「' + pt + 'を かって いない」と「' + sx + 'の子」。1つずつ × を つけて 消す。' }; } },
-    unit() { const t = rnd(4); if (t === 0) { const m = 2 + rnd(4), c = 10 + rnd(8) * 5, x = 20 + rnd(15) * 5, a = m * 100 + c - x; return { q: m + 'm' + c + 'cm の リボンから ' + x + 'cm 切り取った。残りは 何cm? (cm で 答える)', opts: [a + 'cm', a / 100 + 'cm', (m * 100 + c + x) + 'cm', (a + 10) + 'cm'], exp: '「cm で」→ ' + m + 'm = ' + m * 100 + 'cm に 直す。答えの 単位まで 見る。' }; } if (t === 1) { const h = 1 + rnd(3), mi = pick([10, 15, 20, 40, 45]), a = h * 60 + mi; return { q: h + '時間' + mi + '分は 何分?', opts: [a + '分', h * 100 + mi + '分', h + mi + '分', a + 60 + '分'], exp: '1時間 = 60分。100では ない。' }; } if (t === 2) { const k = 1 + rnd(8), g = pick([50, 80, 200, 350]), a = k * 1000 + g; return { q: k + 'kg' + g + 'g は 何g?', opts: [a + 'g', k * 100 + g + 'g', String(k) + String(g) + 'g', a * 10 + 'g'].filter((x, i, z) => z.indexOf(x) === i).concat([a + 1000 + 'g', a + 100 + 'g']).slice(0, 4), exp: '1kg = 1000g。' + k * 1000 + ' + ' + g + '。' }; } const n = 3 + rnd(6), p = 80 + rnd(10) * 10, pay = 1000, r = pay - n * p; if (r <= 0) return this.unit(); return { q: '1本 ' + p + '円の えん筆を ' + n + '本 買い、1000円 出した。おつりは 何円?', opts: four(r, [n * p, pay - p, r + 100]).map(x => x + '円'), exp: '聞かれて いるのは「おつり」。代金 ' + n * p + '円で 止まらない。' }; },
+    unit() { const t = rnd(4); if (t === 0) { const m = 2 + rnd(4), c = 10 + rnd(8) * 5, x = 20 + rnd(15) * 5, a = m * 100 + c - x; return { q: m + 'm' + c + 'cm の リボンから ' + x + 'cm 切り取った。残りは 何cm? (cm で 答える)', opts: [a + 'cm', a / 100 + 'cm', (m * 100 + c + x) + 'cm', (a + 10) + 'cm'], exp: '「cm で」→ ' + m + 'm = ' + m * 100 + 'cm に 直す。答えの 単位まで 見る。' }; } if (t === 1) { const h = 1 + rnd(3), mi = pick([10, 15, 20, 40, 45]), a = h * 60 + mi; return { q: h + '時間' + mi + '分は 何分?', opts: [a + '分', h * 100 + mi + '分', h + mi + '分', a + 60 + '分'], exp: '1時間 = 60分。100では ない。' }; } if (t === 2) { const k = 1 + rnd(8), g = pick([50, 80, 200, 350]), a = k * 1000 + g; return { q: k + 'kg' + g + 'g は 何g?', opts: [a + 'g', k * 100 + g + 'g', String(k) + String(g) + 'g', a * 10 + 'g'].filter((x, i, z) => z.indexOf(x) === i).concat([a + 1000 + 'g', a + 100 + 'g']).slice(0, 4), exp: '1kg = 1000g。' + k * 1000 + ' + ' + g + '。' }; } const n = 3 + rnd(6), p = 80 + rnd(10) * 10, pay = 1000, r = pay - n * p; if (r <= 0) return KOKUGO.C.unit(); return { q: '1本 ' + p + '円の えん筆を ' + n + '本 買い、1000円 出した。おつりは 何円?', opts: four(r, [n * p, pay - p, r + 100]).map(x => x + '円'), exp: '聞かれて いるのは「おつり」。代金 ' + n * p + '円で 止まらない。' }; },
     round() { const v = 10000 + rnd(89999), t = rnd(2), P = [['十の位', 10], ['百の位', 100], ['千の位', 1000]], i = rnd(3), [nm, u] = P[i], at = Math.round(v / (u * 10)) * u * 10, to = Math.round(v / u) * u, f = Math.floor(v / u) * u; const a = t ? at : to, b = t ? to : at; return { q: v + ' を ' + (t ? nm + 'で 四捨五入 する' : '四捨五入して ' + nm + 'までの がい数に する') + 'と?', opts: four(a, [b, f, Math.floor(v / (u * 10)) * u * 10, a + u * 10, a + u]), exp: '「' + nm + 'で」= その 位の 数を 見て 0 に する。「' + nm + 'まで」= 1つ 下の 位を 見る。「で」と「まで」の ちがい!' }; },
     days() { const m = 4 + rnd(6), a = 2 + rnd(12), n = 4 + rnd(12), b = a + n, inc = rnd(2); return { q: m + '月' + a + '日から ' + m + '月' + b + '日まで、' + (inc ? '両方の 日を ふくめて 何日間?' : m + '月' + a + '日の 何日後が ' + m + '月' + b + '日?'), opts: four(inc ? n + 1 : n, [inc ? n : n + 1, inc ? n - 1 : n - 1, b]).map(x => x + (inc ? '日間' : '日後')), exp: inc ? '「両方 ふくめて」→ ひき算 + 1。' : '「何日後」→ ひき算だけ。' }; },
     count() { const cs = pick([['ね', 'わ', 'れ'], ['め', 'ぬ', 'の'], ['さ', 'き', 'ち'], ['日', '目', '白'], ['人', '入', '八'], ['土', '士', '工']]), t = cs[0], n = 3 + rnd(4), L = []; for (let i = 0; i < n; i++) L.push(t); while (L.length < 15) L.push(cs[1 + rnd(2)]); const S = sh(L), o = S.filter(x => x === cs[1]).length; return { q: '「' + t + '」は 何個 ある?', svg: grid(S), opts: four(n, [n + 1, n - 1, o]), exp: '似た 字が まざって いる。1つ 数えるごとに 線で 消す。' }; },
@@ -4774,14 +4778,14 @@ const NKJ = { F: KOKUGO.F, U: [] }, NKO = { F: SHAKAI.F, U: [] };
   }
   function item(id, o, tag) {
     const c = C[id], u = o.u, T = u.icon + ' ' + u.name;
-    if (!c.gen) { const q = u.q[o.i]; return { q: q[0], opts: q[1], exp: q[2], fd: u.f, wt: c.nk ? 2 : 1, tag: tag === false ? '' : T, cat: c.cat, onAns: ok => { mark(o.k, ok, S(id).rec); hard(id, ok); } }; }
+    if (!c.gen) { const q = u.q[o.i]; return { q: q[0], opts: q[1], exp: q[2], fd: u.f, nk: c.nk, wt: c.nk ? 2 : 1, tag: tag === false ? '' : T, cat: c.cat, onAns: ok => { mark(o.k, ok, S(id).rec); hard(id, ok); } }; }
     const t = u.t[o.i], m = Fresh.gen(t[1]), w = (m.w || []).filter(x => x[0] !== m.a && x[0] >= 0);
-    return { fd: u.f, wt: c.nk ? 2 : 1, q: m.q, opts: m.opts || opts4(m.a, m.u, w), num: m.opts ? null : m.a, unit: m.u, svg: m.svg, steps: m.s, diag: w, tag: T + ' ・ ' + t[0], cat: c.cat, re: () => item(id, o), onAns: ok => { mark(o.k, ok, S(id).rec); hard(id, ok); } };
+    return { fd: u.f, nk: c.nk, wt: c.nk ? 2 : 1, q: m.q, opts: m.opts || opts4(m.a, m.u, w), num: m.opts ? null : m.a, unit: m.u, svg: m.svg, steps: m.s, diag: w, tag: T + ' ・ ' + t[0], cat: c.cat, re: () => item(id, o), onAns: ok => { mark(o.k, ok, S(id).rec); hard(id, ok); } };
   }
   const stat = (id, u) => { let ok = 0, ng = 0, mas = 0; const R = S(id).rec, K = keys(id, u); K.forEach(k => { const r = R[u.id + ':' + k]; if (r) { ok += r[2]; ng += r[3]; if (r[0] >= 3) mas++; } }); return { ok: ok, ng: ng, mas: mas, tot: K.length }; };
   const inR = (id, u) => u.g <= S(id).gmax;
   const due = id => { const R = S(id).rec, now = Date.now(); return all(id).filter(o => { const r = R[o.k]; return r && r[1] <= now && r[3] > 0 && r[0] < 3; }); };
-  EXTRA._mix = () => { const o = [], now = Date.now(); Object.keys(C).forEach(id => { const R = S(id).rec; all(id).forEach(x => { const r = R[x.k]; if (r && r[1] <= now) o.push({ x: () => item(id, x), k: id + x.k, ng: r[3] }); }); }); return o; };
+  EXTRA._mix = () => { const o = [], now = Date.now(); Object.keys(C).forEach(id => { const R = S(id).rec; all(id).forEach(x => { const r = R[x.k]; if (r && r[1] <= now) o.push({ x: () => item(id, x), s: C[id].cat, k: id + x.k, ng: r[3] }); }); }); return o; };
 
   // ───── コースの 入口 ─────
   function chart(id) {
@@ -4933,9 +4937,13 @@ const NKJ = { F: KOKUGO.F, U: [] }, NKO = { F: SHAKAI.F, U: [] };
     return '<button class="jk-big" style="--c:#c0504a" data-go="kc"><span class="jk-bi">👀</span><span><b>うっかり チェック</b><small>「正しくない もの」「2つ」「左から」… 問題文の 条件を 1つも 見のがさない 練習 · 毎回 新しい 問題 · 最高 ' + (s.kc || 0) + '問 連続</small></span></button><button class="jk-big" style="--c:#8a4a7a" data-go="ky"><span class="jk-bi">📜</span><span><b>読解 (物語・説明文)</b><small>' + KOKUGO.Y.length + '本 · ぬき出しは 字数と 1字ずつの ちがいまで 見る · ' + n + '本 完了</small></span></button>';
   }
   function careful() {
-    setArea('jp'); const G = KOKUGO.C, s = S('kk'), it = []; let run = 0; const n = Math.min(20, num()), ks = shuffle(Object.keys(G));
-    for (let i = 0; i < n; i++) { const m = Fresh.gen(G[ks[i % ks.length]]), f = ks[i % ks.length]; it.push({ q: m.q, opts: m.opts, svg: m.svg, exp: m.exp, diag: null, tag: '👀 うっかり チェック', fd: 'yomi', cat: 'jp', re: () => { const x = Fresh.gen(G[f]); return { q: x.q, opts: x.opts, svg: x.svg, exp: x.exp, tag: '👀 うっかり チェック', fd: 'yomi', cat: 'jp' }; }, onAns: ok => { run = ok ? run + 1 : 0; if (run > (s.kc || 0)) s.kc = run; } }); }
+    setArea('jp'); const s = S('kk'), it = kcItems(Math.min(20, num()));
     quiz({ title: '👀 うっかり チェック', rv: 1, back: 'c:kk', items: it, again: careful, resNote: ok => '最高 ' + (s.kc || 0) + '問 連続。まちがえた ときは「問題文の どの ことばを 見のがしたか」を 声に 出して 言おう。' });
+  }
+  function kcItems(n) {
+    const G = KOKUGO.C, s = S('kk'), it = []; let run = 0; const ks = shuffle(Object.keys(G));
+    for (let i = 0; i < n; i++) { const m = Fresh.gen(G[ks[i % ks.length]]), f = ks[i % ks.length]; it.push({ q: m.q, opts: m.opts, svg: m.svg, exp: m.exp, diag: null, tag: '👀 うっかり チェック', fd: 'yomi', cat: 'jp', re: () => { const x = Fresh.gen(G[f]); return { q: x.q, opts: x.opts, svg: x.svg, exp: x.exp, tag: '👀 うっかり チェック', fd: 'yomi', cat: 'jp' }; }, onAns: ok => { run = ok ? run + 1 : 0; if (run > (s.kc || 0)) s.kc = run; } }); }
+    return it;
   }
   function yList() {
     setArea('jp'); const rd = S('kk').rd || {};
@@ -4993,7 +5001,7 @@ const NKJ = { F: KOKUGO.F, U: [] }, NKO = { F: SHAKAI.F, U: [] };
   Object.assign(EXTRA, { dm: dmList, dmq: dmQuiz, nk: nkHome, mock: mock, jx: id => unit('jk.' + id), c: home, cu: unit, cq: unitQ, cday: daily, cweak: weak, cdiag: diag, cres: diagRes, cchal: chal, why: why, kc: careful, ky: yList, ky1: yRead });
   Object.keys(C).forEach(id => { if (!UU(id).length) return; LIST['c:' + id] = 1; const n = all(id).length; if (C[id].nk) return SUBJ[C[id].subj].mine.push(['c:' + id, C[id].icon, C[id].name, UU(id).length + '単元 · ' + n + (C[id].gen ? 'の 型 + 大問 ' + DM(id).length + ' · 灘・開成などの 入試で よく 出る 考え方 · 数字が 毎回 変わる' : '問 · 難関中の 入試レベル') + ' · 🎯 ミッションに 数える']); SUBJ[C[id].subj].mine.push(['c:' + id, C[id].icon, C[id].name, id === 'jk' ? '実験 ' + UU(id).length + ' · ' + n + 'の 型 + 大問 ' + DM(id).length + ' · もぎテスト · 数字が 毎回 変わる' : id === 'ms' ? UU(id).length + '単元 · ' + n + 'の 型 + 大問 ' + DM(id).length + ' · もぎテスト · 数字が 毎回 変わる · まちがいの 理由も 分かる' : id === 'so' ? UU(id).length + '単元 · ' + n + '問 · 地理・歴史・公民 · 弱点 さがし' : 'うっかり チェック・読解 ' + KOKUGO.Y.length + '本・ことばの きまり ' + n + '問']); });
   LIST.ky = 1; if (typeof KOKUGO !== 'undefined') SUBJ.jp.note = '';
-  LIST.nk = 1; Juken._c = { stat: stat, UU: UU, DM: DM, mockMake: mockMake, dmItems: dmItems, C: C, item: item, all: all, S: S, exErr: exErr };
+  LIST.nk = 1; Juken._c = { stat: stat, UU: UU, DM: DM, mockMake: mockMake, dmItems: dmItems, C: C, item: item, all: all, S: S, kcItems: kcItems, exErr: exErr };
 })();
 
 ;
@@ -5005,7 +5013,7 @@ const NKJ = { F: KOKUGO.F, U: [] }, NKO = { F: SHAKAI.F, U: [] };
 (function () {
   const A = Juken.api, X = Juken._c, { show, head, quiz, go, snd, save, shuffle, setArea, EXTRA, $, esc } = A, NM = ['', '', 'こども', 'わかもの', 'おとな', '旅立ち'];
   // [算数, 理科, 国語, 社会, 算数の 大問, 理科の 大問, 合格の わりあい]
-  const PLAN = { 2: { 2: [3, 3, 0, 0, 0, 0, .6], 3: [4, 3, 2, 1, 0, 0, .7], 4: [4, 3, 2, 3, 1, 1, .7], 5: [5, 4, 3, 3, 1, 1, .75] }, 3: { 2: [5, 5, 0, 0, 0, 0, .7], 3: [5, 4, 3, 3, 1, 0, .75], 4: [6, 5, 4, 5, 1, 1, .8], 5: [8, 6, 4, 4, 1, 1, .8] } };
+  const PLAN = { 2: { 2: [2, 2, 2, 2, 0, 0, .6], 3: [3, 3, 3, 3, 0, 0, .7], 4: [3, 3, 3, 3, 1, 1, .7], 5: [4, 4, 4, 4, 1, 1, .75] }, 3: { 2: [3, 3, 3, 3, 0, 0, .7], 3: [4, 4, 4, 4, 1, 1, .75], 4: [5, 5, 5, 5, 1, 1, .8], 5: [6, 6, 6, 6, 1, 1, .8] } };   // 4教科は いつも 同じ 数
   const pet = () => Coin.D().cur, tgt = p => Math.min(5, p.st + 1), plan = p => (PLAN[Coin.lvl()] || PLAN[2])[tgt(p)];
   function near(id, L, k) { const g = X.S(id).gmax; for (let i = g; i <= 6; i++) { const Z = L.filter(o => (o.u || o).g <= i); if (Z.length >= k) return Z; } return L; }
   // ちがう 単元から 1問ずつ。苦手な 型を 先に 入れる
@@ -5021,7 +5029,7 @@ const NKJ = { F: KOKUGO.F, U: [] }, NKO = { F: SHAKAI.F, U: [] };
   function dai(id) { const d = Fresh.pick('dm:' + id, near(id, X.DM(id), 1), x => x.id); return X.dmItems(id, d).map(m => wrap(m, id, 'dm:' + d.id)); }
   function make(p) { const P = plan(p); let o = []; ['nm', 'ns', 'nj', 'no'].forEach((id, i) => { if (P[i]) o = o.concat(take(id, P[i])); }); if (P[4]) o = o.concat(dai('nm')); if (P[5]) o = o.concat(dai('ns')); return o.concat(words(enN())); }
   // 英単語: ことばの 森・英検 道場で 出会った 単語から (20語 以上 出会って いる とき)
-  const EN = { 2: 5, 3: 8 }, enN = () => { const s = ((State.v2 || {}).eiken || {}).srs || {}; return Object.keys(s).length >= 20 ? EN[Coin.lvl()] || 0 : 0; };
+  const EN = { 2: 3, 3: 5 }, enN = () => { const s = ((State.v2 || {}).eiken || {}).srs || {}; return Object.keys(s).length >= 20 ? EN[Coin.lvl()] || 0 : 0; };
   function words(n) {
     if (!n || !Pack.ready('eiken')) return []; const S = State.v2.eiken.srs, A = Object.keys(S).map(k => { const i = k.indexOf(':'), l = k.slice(0, i), w = Eiken._wordList(l).find(x => x.en === k.slice(i + 1)); return w && { l: l, w: w }; }).filter(Boolean);
     return Fresh.take('gate:en', A, n, x => x.w.en).map((x, j) => { const w = x.w, f = j % 2 ? 'en' : 'ja', O = [w[f]]; shuffle(Eiken._wordList(x.l).filter(y => y.pos === w.pos)).forEach(y => { if (O.length < 4 && O.indexOf(y[f]) < 0 && y.ja !== w.ja && y.en !== w.en) O.push(y[f]); }); return { q: j % 2 ? '「' + w.ja + '」を 英語で 言うと?' : '「' + w.en + '」の 意味は?', opts: O, exp: w.en + ' = ' + w.ja, tag: '🔤 英単語', cat: 'english', onAns: ok => { Eiken._wordMark(x.l, w.en, ok); if (ok) Coin.word(); } }; });
@@ -5071,7 +5079,7 @@ const NKJ = { F: KOKUGO.F, U: [] }, NKO = { F: SHAKAI.F, U: [] };
 ;
 /* == engine/school.js == */
 /* engine/school.js — 志望校の 入学試験 と 分野べつの 練習 (4教科 道場の 画面 Juken.api の 中で 動く)
- * 画面: pf:分野 (受験力の 分野だけを 集めた 10問 + 大問) / sx:学校 (試験) / sres (結果) / sfix:学校 (直し)。学校の きまりは engine/power.js の SC、問題の 取り方は engine/gate.js と 同じ。
+ * 画面: pf:分野 (受験力の 分野だけを 集めた 10問 + 大問) / bal:教科 (今日の 10問) / sx:学校 (試験) / sres (結果) / sfix:学校 (直し)。学校の きまりは engine/power.js の SC、問題の 取り方は engine/gate.js と 同じ。
  */
 (function () {
   const A = Juken.api, X = Juken._c, G = Juken._g, { show, head, quiz, go, snd, save, shuffle, setArea, EXTRA, $, esc, mixq, D } = A, W = Power, pet = () => Coin.D().cur, AR = { math: 'math', sci: 'science', jp: 'jp', soc: 'soc' };
@@ -5080,12 +5088,24 @@ const NKJ = { F: KOKUGO.F, U: [] }, NKO = { F: SHAKAI.F, U: [] };
   // ───── 分野べつ: ふつうの 問題 + 難関中の 問題 + 大問 ─────
   function field(f) {
     const F = W.F[f]; if (!F || F[0] === 'eng') return go('home'); if (f === 'yomi') return yomi(); setArea(AR[F[0]]);
-    const [a, b] = CO[F[0]], hard = Coin.lvl() > 1, rng = id => { const g = X.S(id).gmax; for (let i = g; i <= 6; i++) { const L = X.all(id, u => u.f === f && u.g <= i); if (L.length) return L; } return X.all(id, u => u.f === f); };
-    const get = (id, n) => { const L = rng(id); return L.length && n > 0 ? mixq('jc:' + id, L, X.S(id).rec, Math.min(n, X.C[id].gen ? n : L.length)).map(o => X.item(id, o)) : []; };
-    const nb = hard ? 4 : 0; let it = []; if (F[0] === 'sci') { const R = Juken._items().r4, g = D().r4.gmax || 4, L = []; R.U.forEach(u => { if (u.f === f && (u.g || 4) <= g) u.q.forEach((q, i) => L.push({ u: u, i: i, k: u.id + ':' + i })); }); it = A.r4Items(mixq('jk:r4', L, D().r4.rec, 4)); }
-    it = it.concat(get(a, 10 - nb - it.length)); it = it.concat(get(b, 10 - it.length)); if (it.length < 10) it = it.concat(get(a, 10 - it.length)); it = shuffle(it);
+    const [a, b] = CO[F[0]], hard = Coin.lvl() > 1; let it = part(f, 10, hard ? 4 : 0);
     const M = ['math', 'sci'].indexOf(F[0]) >= 0 ? X.DM(hard ? b : a).filter(d => d.f === f) : []; if (M.length) { const id = hard ? b : a, d = Fresh.pick('dm:' + id, M, x => x.id); it = it.concat(X.dmItems(id, d)); }
     const v0 = W.lv(f); quiz({ title: F[1] + ' ' + F[2], back: W.F[f] && pet() ? 'pw' : 'home', items: it, again: () => field(f), resNote: () => '「' + F[2] + '」の 力 ' + v0 + ' → <b>' + W.lv(f) + '</b>' });
+  }
+  // 1つの 分野から n問 (うち 難関中 nb問)
+  function part(f, n, nb) {
+    if (f === 'yomi') return X.kcItems(n); const F = W.F[f], [a, b] = CO[F[0]], rng = id => { const g = X.S(id).gmax; for (let i = g; i <= 6; i++) { const L = X.all(id, u => u.f === f && u.g <= i); if (L.length) return L; } return X.all(id, u => u.f === f); };
+    const get = (id, n) => { const L = rng(id); return L.length && n > 0 ? mixq('jc:' + id, L, X.S(id).rec, Math.min(n, X.C[id].gen ? n : L.length)).map(o => X.item(id, o)) : []; };
+    let it = []; if (F[0] === 'sci') { const R = Juken._items().r4, g = D().r4.gmax || 4, L = []; R.U.forEach(u => { if (u.f === f && (u.g || 4) <= g) u.q.forEach((q, i) => L.push({ u: u, i: i, k: u.id + ':' + i })); }); it = A.r4Items(mixq('jk:r4', L, D().r4.rec, Math.min(L.length, Math.ceil((n - nb) / 2)))); }
+    it = it.concat(get(a, n - nb - it.length)); it = it.concat(get(b, nb)); if (it.length < n) it = it.concat(get(a, n - it.length)); if (it.length < n) it = it.concat(get(b, n - it.length)); return shuffle(it);
+  }
+  // ───── 今日の 10問: 1つの 教科の すべての 分野から 同じ 数ずつ (毎日の ミッション)。難関コースは 半分 以上、最難関コースは 全部が 難関中の 問題 ─────
+  function bal(sj) {
+    if (!CO[sj]) return go('home'); setArea(AR[sj]); const K = shuffle(W.fOf(sj)), m = Coin.day().m.find(x => x[0] === sj || x[0] === 'h' + sj), n = Math.max(5, Math.min(16, m && !m[3] ? m[1] - m[2] : 10)), hard = Coin.lvl() > 1, low = K.slice().sort((a, b) => W.lv(a) - W.lv(b)), c = {};
+    K.forEach(f => { c[f] = Math.floor(n / K.length); }); for (let i = 0; i < n % K.length; i++) c[low[i]]++;   // あまりは 低い 分野へ
+    let it = []; K.forEach(f => { if (c[f]) it = it.concat(part(f, c[f], Coin.lvl() === 3 ? c[f] : hard ? Math.ceil(c[f] / 2) : 0)); });
+    const cnt = q => { if (q.nk) return q; const f = q.onAns, r = q.re; q.onAns = ok => { if (f) f(ok); if (ok) Coin.subj(sj); }; if (r) q.re = () => cnt(r()); return q; }; it = shuffle(it.map(cnt));
+    quiz({ title: W.SB[sj][2] + ' ' + W.SB[sj][0] + ' 今日の ' + it.length + '問', back: 'home', items: it, again: () => bal(sj), resNote: () => { const x = Coin.day().m.find(z => z[0] === sj || z[0] === 'h' + sj); return !x ? '' : x[3] ? '🎯 ' + W.SB[sj][0] + 'の ミッション クリア!' : '🎯 ミッションまで あと ' + (x[1] - x[2]) + '問 正解'; } });
   }
   function yomi() {
     setArea('jp'); show(head('🔍 読解・注意力', '受験力を のばす', 'pw') + '<button class="jk-big" style="--c:#c0504a" data-go="kc"><span class="jk-bi">👀</span><span><b>うっかり チェック</b><small>問題文の 条件を 1つも 見のがさない 練習</small></span></button><button class="jk-big" style="--c:#8a4a7a" data-go="ky"><span class="jk-bi">📜</span><span><b>読解 (物語・説明文)</b><small>文章を 読んで 答える。1問が 2倍の 力に なる</small></span></button><button class="jk-big" style="--c:#4a6a8a" id="jkNd"><span class="jk-bi">🗞️</span><span><b>ニュース探偵</b><small>グラフの わな・事実と 意見を 見分ける</small></span></button>', () => { $('jkNd').onclick = () => { snd('click'); NewsDetective.open(); }; });
@@ -5122,8 +5142,8 @@ const NKJ = { F: KOKUGO.F, U: [] }, NKO = { F: SHAKAI.F, U: [] };
     const end = () => { const q = pet(); if (q && q.sx) q.sx[id] = []; save(); }; if (!it.length) { end(); return toPow('sc1:' + id); }
     quiz({ title: '🔧 ' + W.SC[id].n + 'の 直し', back: 'sch:' + id, items: it, again: () => toPow('sc1:' + id), onDone: () => { end(); setTimeout(() => toPow('sc1:' + id), 0); } });
   }
-  EXTRA.pf = field; EXTRA.sx = exam; EXTRA.sres = result; EXTRA.sfix = fix;
-  Juken._s = { make: make, field: field, last: () => last };
+  EXTRA.pf = field; EXTRA.bal = bal; EXTRA.sx = exam; EXTRA.sres = result; EXTRA.sfix = fix;
+  Juken._s = { make: make, field: field, part: part, last: () => last };
 })();
 
 ;

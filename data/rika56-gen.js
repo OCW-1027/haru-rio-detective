@@ -71,9 +71,9 @@ const R56_GEN = (function () {
       if (t === 1) return { q: H + '酸化した もの ' + r1(S * k) + 'g に ふくまれる 酸素は 何g?', a: r1(o * k), u: 'g', c: [r1(m * k), r1(S * k / 2), o], steps: ['酸素は 全体の ' + S + '分の' + o, r1(S * k) + ' × ' + o + ' ÷ ' + S + ' = ' + r1(o * k) + 'g'] };
       const tot = m * 4, ox = o * pick([1, 2, 3]), left = tot - ox / o * m; return { q: H + nm + ' ' + tot + 'g を 熱したら ' + (tot + ox) + 'g に なった。まだ 酸化して いない ' + nm + 'は 何g?', a: left, u: 'g', c: [ox, tot - left === left ? left + 3 : tot - left, tot - ox === left ? left + 1 : tot - ox], steps: ['ふえた ' + ox + 'g が 酸素', '酸化した ' + nm + ' = ' + ox + ' × ' + m + ' ÷ ' + o + ' = ' + (tot - left) + 'g', tot + ' − ' + (tot - left) + ' = ' + left + 'g'] };
     } },
-    circ: { name: '電熱線・電流', make() {
+    circ: { name: '電熱線・電流', make: function mk() {
       const t = rnd(3);
-      if (t === 0) { const L = pick([1, 2, 3, 4]), S = pick([1, 2, 3, 4, 6]), b = pick([1.2, 2.4]); const a = r1(b * S / L); if (L === S || Math.abs(a - b * S / L) > 1e-9) return this.make(); return { q: '長さ 1・断面積 1 の 電熱線に ' + b + 'A 流れる。長さ ' + L + '倍・断面積 ' + S + '倍 の 電熱線では 何A? (同じ 電池)', a: a, u: 'A', c: [r1(b * L / S), r1(b * S * L), b], steps: ['長さに 反比例、断面積に 比例', b + ' × ' + S + ' ÷ ' + L + ' = ' + a + 'A'] }; }
+      if (t === 0) { const L = pick([1, 2, 3, 4]), S = pick([1, 2, 3, 4, 6]), b = pick([1.2, 2.4]); const a = r1(b * S / L); if (L === S || Math.abs(a - b * S / L) > 1e-9) return mk(); return { q: '長さ 1・断面積 1 の 電熱線に ' + b + 'A 流れる。長さ ' + L + '倍・断面積 ' + S + '倍 の 電熱線では 何A? (同じ 電池)', a: a, u: 'A', c: [r1(b * L / S), r1(b * S * L), b], steps: ['長さに 反比例、断面積に 比例', b + ' × ' + S + ' ÷ ' + L + ' = ' + a + 'A'] }; }
       if (t === 1) { const x = pick([0.2, 0.3, 0.4, 0.5]), y = pick([0.6, 0.7, 0.8]); return { q: '並列の 2つの 枝に ' + x + 'A と ' + y + 'A。電池から 出る 電流は 何A?', a: r1(x + y), u: 'A', c: [r1(y - x), y, r1(x * 2 + y)], steps: [x + ' + ' + y + ' = ' + r1(x + y) + 'A'] }; }
       const d = pick([2, 3, 4]), m = pick([2, 3, 5]), k = pick([2, 3, 4]); return { q: '電熱線で 水 100g を ' + m + '分 あたためると ' + d * k + '℃ 上がった。同じ 電熱線で 水 ' + 100 * k + 'g を ' + m + '分 あたためると 何℃ 上がる?', a: d, u: '℃', c: [d * k, d * k * k, d + 1], steps: ['熱の 量は 同じ、水は ' + k + '倍 → 温度は ' + k + '分の1', d * k + ' ÷ ' + k + ' = ' + d + '℃'] };
     } },

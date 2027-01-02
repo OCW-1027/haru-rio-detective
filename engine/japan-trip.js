@@ -300,6 +300,6 @@ const JapanTrip = (function () {
     });
   }
 
-  function open() { showPage('pageJapanTrip'); top(); home(); const b = $('btnJapanBack'); if (b) b.onclick = () => { sound('click'); stopRun(); leave(); }; }
+  function open() { BackNav.rule('pageJapanTrip', () => { const r = run; return r && r.hearts > 0 && r.i < r.route.length && !$('jtStart') ? () => { stopRun(); caseIntro(r.ci); } : null; }); showPage('pageJapanTrip'); top(); home(); const b = $('btnJapanBack'); if (b) b.onclick = () => { sound('click'); stopRun(); leave(); }; }
   return { open: open, _cases: CASES, _route: route, stats: () => { const d = data(); return { cleared: Object.keys(d.cleared).length, seen: Object.keys(d.seen).length }; } };
 })();

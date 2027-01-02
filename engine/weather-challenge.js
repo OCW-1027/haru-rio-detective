@@ -164,6 +164,7 @@ const WeatherChallenge = (function () {
       try {
         const c = city(p.city);
         const j = await getJSON(API + '?' + q({ latitude: c.lat, longitude: c.lon, daily: DAILY, past_days: 7, forecast_days: 1, timezone: 'Asia/Tokyo' }));
+        if (!box.isConnected) return;   // ほかの 画面へ 行った → 次に 開いた ときに 採点
         const a = dayRec(j, p.date); if (!a) continue;
         const sc = score(p, a), pro = p.pro ? score(p.pro, a) : null;
         d.done.push({ mode: 'live', city: p.city, date: p.date, p: { wx: p.wx, tmax: p.tmax, tmin: p.tmin }, a: { wx: a.wx, tmax: a.tmax, tmin: a.tmin }, score: sc, pro: pro });
@@ -179,8 +180,10 @@ const WeatherChallenge = (function () {
     const c = city(cityId), target = jstDate(1);
     if (data().preds.some(p => p.city === cityId && p.date === target)) { area().innerHTML = head('本番 予報') + '<div class="wx-box wx-center">' + esc(c.name) + 'の ' + jpDate(target) + ' は もう 予報したよ! あした 採点を 見に来てね。</div>'; return bindHead(); }
     area().innerHTML = head('本番 予報') + '<div class="wx-box wx-center">📡 気象データを 読み込み中…</div>'; bindHead();
+    const wait = area().firstElementChild, gone = () => area().firstElementChild !== wait;   // 読み込み中に 戻った → あとから 画面を 出さない
     let dt;
-    try { dt = await liveData(c); } catch (e) { area().innerHTML = head('本番 予報') + '<div class="wx-box wx-center">📡 データを 読み込めなかった… インターネットに つながっているか 確認してね。<br><small>' + esc(e.message) + '</small></div>'; return bindHead(); }
+    try { dt = await liveData(c); } catch (e) { if (gone()) return; area().innerHTML = head('本番 予報') + '<div class="wx-box wx-center">📡 データを 読み込めなかった… インターネットに つながっているか 確認してね。<br><small>' + esc(e.message) + '</small></div>'; return bindHead(); }
+    if (gone()) return;
     let h = head(esc(c.name) + ' ' + jpDate(target) + ' の 予報') + panel(dt, 'live') + HINTS + predictForm('📮 この 予報で 決定 (あした 採点)');
     area().innerHTML = h; bindHead();
     bindForm(dt, p => {
@@ -198,9 +201,11 @@ const WeatherChallenge = (function () {
     const back = 10 + Math.floor(Math.random() * 700);
     const day = jstDate(-back);
     area().innerHTML = head('練習モード') + '<div class="wx-box wx-center">📡 過去の データを 読み込み中…</div>'; bindHead();
+    const wait = area().firstElementChild, gone = () => area().firstElementChild !== wait;   // 読み込み中に 戻った → あとから 画面を 出さない
     let dt;
-    try { dt = await archiveData(c, day); } catch (e) { area().innerHTML = head('練習モード') + '<div class="wx-box wx-center">📡 データを 読み込めなかった… <br><small>' + esc(e.message) + '</small></div>'; return bindHead(); }
+    try { dt = await archiveData(c, day); } catch (e) { if (gone()) return; area().innerHTML = head('練習モード') + '<div class="wx-box wx-center">📡 データを 読み込めなかった… <br><small>' + esc(e.message) + '</small></div>'; return bindHead(); }
     const target = addDays(day, 1);
+    if (gone()) return;
     let h = head('練習: ' + esc(c.name) + ' ' + jpDate(day) + ' の 次の日は?') + panel(dt, 'archive') + HINTS + predictForm('✅ 予報して 答え合わせ');
     area().innerHTML = h; bindHead();
     bindForm(dt, p => {

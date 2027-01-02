@@ -146,7 +146,7 @@ const LabDetective = (function () {
     area().innerHTML = h;
     area().querySelectorAll('[data-i]').forEach(b => b.onclick = () => { sfx('click'); startCase(CASES[+b.dataset.i]); });
   }
-  function head(t) { return '<div class="lb-head"><button class="lb-back" id="lbBack">← 事件一覧</button><div class="lb-title">' + t + '</div></div>'; }
+  function head(t) { inLab = false; return '<div class="lb-head"><button class="lb-back" id="lbBack">← 事件一覧</button><div class="lb-title">' + t + '</div></div>'; }
   function bindHead() { const b = document.getElementById('lbBack'); if (b) b.onclick = () => { sfx('click'); list(); }; }
   function susPic(c, s) { return art(IMG + 'sus_' + c.id + '_' + s.id + '.webp', '<span class="lb-face">' + s.face + '</span>', 'lb-sp'); }
   const needTest = c => c.suspects.filter(s => s.test);
@@ -162,6 +162,7 @@ const LabDetective = (function () {
     return h + '</div>';
   }
   function evidenceBox(c) { return '<div class="lb-box lb-evi"><div class="lb-h2">🔎 証拠</div><ul>' + c.evidence.map(e => '<li>' + e + '</li>').join('') + '</ul></div>'; }
+  let inLab = false;   // 実験室 → 戻る → 事件の ページ (engine/back-nav.js)
   function caseView() {
     stop();
     const c = cur.c;
@@ -187,7 +188,7 @@ const LabDetective = (function () {
     h += '<div class="lb-box"><div class="lb-h2">🧾 証言の 検証</div><div id="lbVer"></div></div>';
     h += '<div class="lb-box"><div class="lb-h2">📓 実験ノート</div><div id="lbNotes" class="lb-notes"></div></div>';
     h += '<button class="lb-primary" id="lbSolve">🕵 推理する</button><div id="lbGate"></div>';
-    area().innerHTML = h; bindHead();
+    area().innerHTML = h; inLab = true; bindHead();
     ({ pendulum: simPendulum, circuit: simCircuit, dissolve: simDissolve, plant: simPlant, spring: simSpring })[c.sim](document.getElementById('lbSim'));
     renderNotes(); renderVer();
     document.getElementById('lbFile').onclick = () => { sfx('click'); caseView(); };
@@ -419,6 +420,6 @@ const LabDetective = (function () {
     document.getElementById('lbList').onclick = () => { sfx('click'); list(); };
   }
 
-  function open() { showPage('pageLab'); list(); const p = document.getElementById('pageLab'); if (p) p.scrollTop = 0; }
+  function open() { BackNav.rule('pageLab', () => (inLab && cur ? caseView : null)); showPage('pageLab'); list(); const p = document.getElementById('pageLab'); if (p) p.scrollTop = 0; }
   return { open: open, stop: stop, _speechTexts: () => CASES.flatMap(c => c.vocab.map(v => ['N', v[0]])), _cases: CASES, _solub: solub, _period: period, _lag: dayLagMin, _circuit: circuit, _dissolve: dissolve, _cur: () => cur };
 })();

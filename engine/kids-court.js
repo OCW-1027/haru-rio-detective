@@ -136,6 +136,6 @@ const KidsCourt = (function () {
     bindGo(area()); const ci = R.ci; $('kcRetry').onclick = () => { sound('click'); intro(ci); };
   }
   function leave() { try { Hub.open(); } catch (e) { showPage('pageSelect'); } }
-  function open() { showPage('pageJustice'); top(); home(); const b = $('btnJusticeBack'); if (b) b.onclick = () => { sound('click'); run = null; leave(); }; }
+  function open() { BackNav.rule('pageJustice', () => { const R = run; return R && document.getElementById('pageJustice').querySelector('.kc-head') && !$('kcStart') && !$('kcRetry') ? () => { run = null; intro(R.ci); } : null; }); showPage('pageJustice'); top(); home(); const b = $('btnJusticeBack'); if (b) b.onclick = () => { sound('click'); run = null; leave(); }; }
   return { open: open, stats: () => ({ cleared: Object.keys(data().cleared).length }) };
 })();
